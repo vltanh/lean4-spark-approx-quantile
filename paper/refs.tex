@@ -1,0 +1,44 @@
+\begin{thebibliography}{99}
+\bibitem{Merge} P.~K. Agarwal, G. Cormode, Z. Huang, J.~M. Phillips, Z. Wei and K. Yi,
+\emph{Mergeable summaries}, ACM Trans. Database Syst. \textbf{38} (2013), no.~4, Art.~26, 1--28.
+\doi{10.1145/2500128}. \jumpto{https://users.cs.utah.edu/~jeffp/papers/merge-summ-TODS.pdf}{Full text}.
+\bibitem{S35} Apache Spark, \emph{QuantileSummaries.scala}, tag v3.5.5,
+\jumpto{https://github.com/apache/spark/blob/v3.5.5/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/QuantileSummaries.scala}{lines 63--142, 153--228, 333--389}.
+\bibitem{S43} Apache Spark, \emph{Quantile summaries and DataFrame statistics}, tag v4.3.0,
+\jumpto{https://github.com/apache/spark/blob/v4.3.0/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/QuantileSummaries.scala}{QuantileSummaries.scala} and
+\jumpto{https://github.com/apache/spark/blob/v4.3.0/sql/core/src/main/scala/org/apache/spark/sql/execution/stat/StatFunctions.scala}{StatFunctions.scala}, method \code{multipleApproxQuantiles}.
+\bibitem{RDD} Apache Spark, \emph{DataFrame statistics and tree aggregation}, tag v3.5.5,
+\jumpto{https://github.com/apache/spark/blob/v3.5.5/sql/core/src/main/scala/org/apache/spark/sql/execution/stat/StatFunctions.scala}{StatFunctions.scala}, lines 63--100, and
+\jumpto{https://github.com/apache/spark/blob/v3.5.5/core/src/main/scala/org/apache/spark/rdd/RDD.scala}{RDD.scala}, lines 1238--1289.
+\bibitem{SQL} Apache Spark, \emph{ApproximatePercentile.scala}, tags
+\jumpto{https://github.com/apache/spark/blob/v3.5.5/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/expressions/aggregate/ApproximatePercentile.scala}{v3.5.5} and
+\jumpto{https://github.com/apache/spark/blob/v4.3.0/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/expressions/aggregate/ApproximatePercentile.scala}{v4.3.0}, classes \code{PercentileDigest} and \code{PercentileDigestSerializer}.
+\bibitem{API} Apache Spark, \emph{DataFrameStatFunctions.approxQuantile}, \jumpto{https://spark.apache.org/docs/4.3.0/api/java/org/apache/spark/sql/DataFrameStatFunctions.html}{Spark 4.3.0 API documentation}, single-column deterministic rank bound.
+\bibitem{Fix} Apache Spark, \jumpto{https://issues.apache.org/jira/browse/SPARK-29336}{SPARK-29336}, \emph{Merge accuracy in QuantileSummaries}, reported by G. Souza, October 2019. See also \jumpto{https://github.com/apache/spark/pull/26029}{pull request 26029}.
+\bibitem{Slow} Apache Spark, \jumpto{https://issues.apache.org/jira/browse/SPARK-46706}{SPARK-46706}, \emph{percentile\_approx regression since Spark 2.4}, issue report and discussion.
+\bibitem{Replacement} Apache Spark, \jumpto{https://github.com/apache/spark/pull/52701}{pull request 52701}, \emph{Proposed use of DataSketches DoublesSketch for approximate quantiles}, October 2025, code and discussion.
+\bibitem{Weighted} S. Assadi, N. Joshi, M. Prabhu and V. Shah, \emph{Generalizing Greenwald--Khanna streaming quantile summaries for weighted inputs}, ICDT 2023, LIPIcs \textbf{255}, Art.~19. \doi{10.4230/LIPIcs.ICDT.2023.19}.
+\bibitem{Bagchi} A. Bagchi, A. Chaudhary, D. Eppstein and M.~T. Goodrich, \emph{Deterministic sampling and range counting in geometric data streams}, \jumpto{https://ics.uci.edu/~goodrich/pubs/C-98.pdf}{SoCG 2004}, and \jumpto{https://www.cse.iitd.ac.in/~bagchi/j_streaming.pdf}{expanded version}, December 6, 2004. See also \arx{cs/0307027}.
+\bibitem{Cao} I. Cao, J.~J. Saloni and D.~A.~G. Harrison, \emph{A quick and exact method for distributed quantile computation}, \arx{2511.12025v2}, May 28, 2026, p.~6, eq.~(7).
+\bibitem{REQ} G. Cormode, Z. Karnin, E. Liberty, J. Thaler and P. Vesel\'y, \emph{Relative error streaming quantiles}, PODS 2021. \arx{2004.01668}.
+\bibitem{CV} G. Cormode and P. Vesel\'y, \emph{A tight lower bound for comparison-based quantile summaries}, PODS 2020. \arx{1905.03838}.
+\bibitem{Domes} T. Domes and P. Vesel\'y, \emph{Almost optimal relative error streaming quantiles with full mergeability}, \arx{2610.18347}, October 2026.
+\bibitem{Exp} L. Fernando, H. Bindra and K. Daudjee, \jumpto{https://openproceedings.org/2023/conf/edbt/paper-9.pdf}{\emph{An experimental analysis of quantile sketches over data streams}}, EDBT 2023.
+\bibitem{GK} M. Greenwald and S. Khanna, \jumpto{https://www.cis.upenn.edu/~sanjeev/papers/sigmod01_quantiles.pdf}{\emph{Space-efficient online computation of quantile summaries}}, SIGMOD 2001, 58--66.
+\bibitem{Sensor} M. Greenwald and S. Khanna, \jumpto{https://cs.emory.edu/~cheung/Courses/584/Syllabus/papers/Quantiles/2004-Greenwald-PODS04.pdf}{\emph{Power-conserving computation of order-statistics over sensor networks}}, PODS 2004.
+\bibitem{Simple} E. Gribelyuk, P. Sawettamalya, H. Wu and H. Yu, \jumpto{https://www.cs.princeton.edu/~hy2/files/GKfinal.pdf}{\emph{Simple \& optimal quantile sketch: Combining Greenwald--Khanna with Khanna--Greenwald}}, Proc. ACM Manag. Data \textbf{2} (2024), no.~2, Art.~109.
+\bibitem{Elastic} E. Gribelyuk, P. Sawettamalya, H. Wu and H. Yu, \emph{Near-optimal relative error streaming quantile estimation via elastic compactors}, \arx{2411.01384}, 2024.
+\bibitem{GSW} M. Gupta, M. Singhal and H. Wu, \emph{Optimal quantile estimation: Beyond the comparison model}, FOCS 2024. \arx{2404.03847}.
+\bibitem{Tree} D.~A.~G. Harrison and I. Cao, \emph{TreeRedux: Separating concerns in Spark's distributed tree aggregation}, \arx{2609.06982v1}, September 7, 2026, Sec.~VI-B and Table~V.
+\bibitem{KLL} Z. Karnin, K. Lang and E. Liberty, \emph{Optimal quantile approximation in streams}, FOCS 2016. \arx{1603.05346}.
+\bibitem{KL} Z. Karnin and E. Liberty, \jumpto{https://proceedings.mlr.press/v99/karnin19a/karnin19a.pdf}{\emph{Discrepancy, coresets, and sketches in machine learning}}, COLT 2019, Proc. Mach. Learn. Res. \textbf{99}, 1975--1993, Appendix~A.
+\bibitem{Kiis} T. Kiis, \jumpto{https://issues.apache.org/jira/browse/SPARK-47836}{SPARK-47836}, \emph{Performance problem with QuantileSummaries}, April 12, 2024, including a \jumpto{https://github.com/tanelk/spark/commit/3b16f429a77b10003572295f42361fbfb2f3c63e}{benchmark}.
+\bibitem{Spline} A. \L{}ukasiewicz, J. T\v{e}tek and P. Vesel\'y, \emph{SplineSketch: Even more accurate quantiles with error guarantees}, \arx{2504.01206v3}, June 1, 2026, Appendix~B.2.
+\bibitem{MRL} G.~S. Manku, S. Rajagopalan and B.~G. Lindsay, \jumpto{https://research.ibm.com/publications/approximate-medians-and-other-quantiles-in-one-pass-and-with-limited-memory}{\emph{Approximate medians and other quantiles in one pass and with limited memory}}, SIGMOD 1998, 426--435.
+\bibitem{MRL99} G.~S. Manku, S. Rajagopalan and B.~G. Lindsay, \jumpto{https://research.ibm.com/publications/random-sampling-techniques-for-space-efficient-online-computation-of-order-statistics-of-large-datasets}{\emph{Random sampling techniques for space efficient online computation of order statistics of large datasets}}, SIGMOD 1999.
+\bibitem{DDS} C. Masson, J.~E. Rim and H.~K. Lee, \emph{DDSketch: A fast and fully-mergeable quantile sketch with relative-error guarantees}, \arx{1908.10693}, 2019.
+\bibitem{MP} J.~I. Munro and M.~S. Paterson, \emph{Selection and sorting with limited storage}, Theoret. Comput. Sci. \textbf{12} (1980), 315--323. \doi{10.1016/0304-3975(80)90061-4}.
+\bibitem{Nelson} J. Nelson, \jumpto{https://www.sketchingbigdata.org/fall20/lec/notes.pdf}{\emph{Sketching algorithms}}, lecture notes, December 3, 2020, Sec.~2.3.2, pp.~27--28.
+\bibitem{QD} N. Shrivastava, C. Buragohain, D. Agrawal and S. Suri, \jumpto{https://courses.csail.mit.edu/6.885/spring06/papers/ShrivastavaBAS.pdf}{\emph{Medians and beyond: New aggregation techniques for sensor networks}}, SenSys 2004.
+\bibitem{ZW} Q. Zhang and W. Wang, \jumpto{https://web.cs.ucla.edu/~weiwang/paper/SSDBM07_2.pdf}{\emph{A fast algorithm for approximate quantiles in high speed data streams}}, SSDBM 2007.
+\end{thebibliography}

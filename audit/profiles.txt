@@ -1,0 +1,3 @@
+horizon largest state through 1280000 is 139999 at 1279999
+quadratic largest state through 1280000 is 169999 at 959999
+rankmerge largest state through 1280000 is 139999 at 1279999

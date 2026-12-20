@@ -1,0 +1,6 @@
+name = "SparkQuantile"
+version = "0.1.0"
+defaultTargets = ["SparkQuantile"]
+
+[[lean_lib]]
+name = "SparkQuantile"

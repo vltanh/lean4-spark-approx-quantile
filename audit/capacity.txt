@@ -1,0 +1,4 @@
+PASS schedules 125 largest paired example N 20737
+capacities (4, 4, 4) total 65 hidden 37 charge 69
+capacities (6, 8, 10) total 481 hidden 165 charge 293
+capacities (8, 8, 8, 8) total 4097 hidden 1695 charge 4767

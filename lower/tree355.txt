@@ -1,0 +1,2 @@
+TREE Spark 3.5.5 P=256 b=5000 N=1280000 driverCalls=16 incoming=1279648 inputTuples=10876545 retained=1279583 digestBytes=30710016
+TREE median publicAPI=639871.0 instrumented=639871.0

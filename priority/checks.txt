@@ -1,0 +1,6 @@
+Exact replay on every labelled six-leaf tree: 30240
+squares lossy trees with exact replay and all prefix checks: 18
+dyadic lossy trees with exact replay and all prefix checks: 18
+Fixed-parity recurrence checked on 78 instances.
+m = 4 h = 8 raw lows = 884 of 1024 retained lows = 0
+m = 4 h = 12 raw lows = 15992 of 16384 retained lows = 0

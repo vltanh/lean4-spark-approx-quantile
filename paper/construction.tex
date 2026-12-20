@@ -1,0 +1,111 @@
+\section{RankMerge}\label{rm}
+The difficulty above comes from carrying a rank allowance on each tuple that grows with every overlapping sibling. We instead account once for the possible error of an entire reduction. The reduction itself is classical sorted halving \cite{MP,MRL,KLL,KL}.
+
+\subsection{Specification}
+Fix accuracy $A\ge1$ and $B$ as in \eqref{H}. A state stores count $N$, actual minimum and maximum if nonempty, a nonnegative integer $D$, and levels $j=0,1,\ldots$ of even capacities $K_j\ge 4$. Each stored key at level $j$ has implicit weight $w_j=2^j$. Initially all levels are empty and $N=D=0$. The capacity sequence is shared by all states and independent of the data, final size and tree. Only occupied or previously reached levels require storage.
+
+\paragraph{Push a key $x$ at level $j$.}
+If the last buffered key there equals $x$, remove that copy and push $x$ once at level $j+1$. This exact carry ends the current call. Otherwise append $x$. If the buffer reaches $K_j$, sort its keys $x_1\le\cdots\le x_{K_j}$ and empty it, keeping the sorted batch locally. Increase $D$ by $2^j$ once if any $x_{2i-1}\ne x_{2i}$. Push $x_2,x_4,\ldots,x_{K_j}$ in order at level $j+1$. Recursive calls preserve mass, and a key at height $j$ requires at least $2^j$ original rows. Thus all calls terminate.
+
+\paragraph{Update and merge.}
+For one observation, increment $N$, update extrema and push at level zero. To merge disjoint states of the same accuracy, add counts and charges, combine extrema and feed the incoming keys into the receiver at their existing levels in increasing level order, preserving buffer order within each level. These pushes update neither $N$ nor extrema. An incoming state can be read without mutation. All arguments apply to arbitrary interleavings of updates and such merges. An unchanged input can be used in a later computation if its multiplicities are understood accordingly.
+
+\paragraph{Capacity choice in the implementation.}
+For $0\le j<6$ let $K_j=4B$. For each $r\ge0$ use consecutive blocks
+\begin{equation}\label{capacity}
+  L_r=4\cdot2^r,\qquad
+  2+L_r\le j<2+2L_r,\qquad
+  K_j=2B L_r(r+1)(r+2).
+\end{equation}
+Thus levels $6$ through $9$ have capacity $16B$. Only the level index and $A$ enter this rule. The first six capacities spend three quarters of the available reciprocal sum, a choice aimed at modest depths. Indeed
+\begin{equation}\label{sum}
+ \sum_{j\ge0}\frac1{K_j}
+ =\frac6{4B}+\frac1{2B}\sum_{r\ge0}
+  \left(\frac1{r+1}-\frac1{r+2}\right)=\frac2B\le\frac2A .
+\end{equation}
+The split at six is a design choice. We provide no tuning or optimality claim for that constant.
+
+\begin{lemma}[Simultaneous deficit certificate]\label{certificate}
+For an arbitrary capacity sequence the raw prefix count $F$ and weighted prefix count $G$ satisfy, at every strict or non-strict cut,
+\begin{equation}\label{cert}
+           0\le F-G\le D\le N\sum_{j\ge0}1/K_j.
+\end{equation}
+\end{lemma}
+\begin{proof}
+An exact carry preserves the count at every cut. Replacing a sorted pair by two copies of its larger member decreases $G$ by $2^j$ at a cut separating them and by zero elsewhere. At most one pair in an entire sorted batch separates any fixed cut. If every pair consists of equals there is no change anywhere. As deficits for disjoint states add, induction on pushes and merges proves the first two inequalities. One may first take the abstract weighted union at a merge and regard incoming keys still waiting to be pushed as part of that union.
+
+Tag every original unit of mass and pass both sets of tags to the promoted representative of each pair. At a fixed level a tag participates in at most one full compaction throughout the tree, since a transferred representative keeps its level and a promoted one never descends. A full batch uses $2^jK_j$ tags. There are at most $N/(2^j K_j)$ such events. Multiplying by $2^j$ and summing proves the charge bound.
+\end{proof}
+
+\subsection{Returning an observed key}
+Let $R_-(v)=1+F(<v)$ and $R_+(v)=F(\le v)$. With ties a value can occupy any integer rank in this interval. We implement Spark's documented bound \cite{API} by requiring intersection with
+\begin{equation}\label{sparkgoal}
+      [\fl{(p-1/A)N},\ \ce{(p+1/A)N}]\qquad(0\le p\le1).
+\end{equation}
+For endpoints return the exact minimum or maximum. For $0<p<1$ compute
+\begin{equation}\label{target}
+                           k=\ce{pN-D/2}.
+\end{equation}
+If $k\le0$, return the minimum. Otherwise select the first key in sorted order whose cumulative retained weight reaches $k$.
+
+\begin{theorem}[Accuracy under arbitrary merges]\label{accurate}
+If $\sum_j 1/K_j\le 2/A$, the output satisfies \eqref{sparkgoal} simultaneously for all $p$ on every nonempty input and merge tree.
+\end{theorem}
+\begin{proof}
+At the endpoints ranks $1$ and $N$ are admissible. If $k\le0$, then $pN\le D/2\le N/A$, so rank one is admissible. Otherwise $1\le k\le N$, and mass conservation guarantees a selected key $v$. Its weighted strict prefix is at most $k-1$ and its inclusive prefix is at least $k$. Consequently $R_-(v)\le k+D$ and $R_+(v)\ge k$ by Lemma~\ref{certificate}. Its occurrence ranks intersect $[k,k+D]$. Now $k\ge pN-D/2$ and, because $D$ is an integer, $k+D=\ce{pN+D/2}$. This puts the latter interval inside \eqref{sparkgoal}.
+\end{proof}
+
+As a small example, compact $1,2,\ldots,8$ at capacity eight with $A=2$. The state has keys $2,4,6,8$ of weight two and $D=1$. At $p=1/2$ the decoder uses $k=4$ and returns $4$. There were four unequal pairs, yet no cut lost more than one unit. This distinction makes the bound independent of how many such pairs a batch contains.
+
+\begin{corollary}[The comparison model]\label{comparison}
+For fixed $\eps\in(0,1)$ there is a fully mergeable deterministic comparison summary of sublinear size without knowledge of $N$. It estimates all prefix ranks to additive error $\eps N$ and can return observed order statistics with error at most $\eps N$ around an integer target rank.
+\end{corollary}
+\begin{proof}
+Take $A=\ce{2/\eps}$. By \eqref{sum} and \eqref{cert}, $G$ itself has error at most $\eps N$. For any integer target $1\le t\le N$, the first key with $G\ge t$ occupies some rank in $[t,t+D]$ by the proof of Theorem~\ref{accurate}. A zero-based target $\fl{pN}$ uses $t=1+\fl{pN}$ for $p<1$. If real zero-based targets with no rounding allowance are desired, take $A=\ce{4/\eps}$ and use this same $t$. For $\eps N\ge2$ the rounding plus $D$ is at most $\eps N$. For $\eps N<2$, the integer $D\le\eps N/2$ vanishes. The weighted order statistics are then exact, so select the nearest feasible zero-based integer to $pN$ in $[0,N-1]$. A real interval containing no feasible integer rank cannot be required of any algorithm. At $p=1$ always use the maximum, subject to this same feasibility condition.
+
+Define the valid summaries of a multiset to be those generated by any tree of singleton insertions and merges. This family is closed under merging every pair of valid states. All operations on keys use comparisons or copies. The size bound in Theorem~\ref{space} below holds for every such state. Counters use $O(\log(2N))$ bits at fixed accuracy.
+\end{proof}
+
+\section{Space, work and serialization}\label{work}
+We count comparison-model words and constant-time arithmetic on counts, using a fixed-precision probability as in the implementation. Logs are base two in size estimates. We count space per state, not the sum over concurrent tasks.
+
+\begin{theorem}\label{space}
+For \eqref{capacity} and the six initial levels, every nonempty state stores
+\begin{equation}\label{bound}
+       S\le\sum_{j\ge0}\min\{\fl{N/2^j},K_j-1\}
+       =O(\min\{N,M(N)\})
+\end{equation}
+representatives. Geometrically grown buffers, scratch space and level metadata have the same order of space as the upper bound.
+\end{theorem}
+\begin{proof}
+Fewer than $K_j$ entries remain per level, each with weight $2^j$. The sum of the mass bounds is at most $2N$, and in fact $S\le N$. For $j\ge H$, the sum of $N/2^j$ is $N/2^{H-1}\le B$. For $j<H$ the block lengths are $O(1+j)$ and $r=O(\log(2+j))$. Summing $K_j=O(B(1+j)\log^2(2+j))$ gives $O(M(N))$. Each previously allocated level held at most $\min\{\fl{N/2^j},K_j\}$ entries even transiently. Geometric growth and one scratch array of maximum sort length preserve this bound up to constants. There are $O(1+\log N)$ level headers. The same argument accommodates a pending cascade, keeping at most one batch per level.
+\end{proof}
+
+\begin{theorem}[Processing cost]\label{time}
+For disjoint nonempty leaves totaling $N$ rows, write $W=\sum_{v}(S_v+(1+\log n_v)^2)$, where $v$ ranges over incoming states, one per merge, with mass $n_v$ and length $S_v$. With reusable receiver storage the build and merge work is
+\begin{equation}\label{workeq}
+                     O(N\log(2B)+W).
+\end{equation}
+It is $O(N\log(2B))$ for a persistent sequential fold, and for arbitrary binary trees when the receiver always has at least as much mass as the incoming state. With fixed orientations and $P$ leaves, $O(N\log(2B)+P M(N))$ always suffices, including a bounded number of serializations and deserializations per edge.
+\end{theorem}
+\begin{proof}
+All full sorts at level $j$ process at most $N/2^j$ entries by the tag argument. The implementation uses mergesort with base cases of at most 64 entries. Summing its cost gives
+\[
+ O\left(N\sum_{j\ge0}2^{-j}
+     [\log(2B)+\log(2+j)]\right)=O(N\log(2B)).
+\]
+There are at most $N-1$ pair promotions including carries, as each replaces two representatives by one. Transfers scan the incoming side once. Thus the number of pushes is $O(N+W)$, including the original insertions. Geometric growth of individual levels over a receiver's lifetime costs at most a constant times the total pushes plus initialization. Allocating larger sort scratch arrays can be charged to the sorts.
+
+For the outer arrays, all extensions in one accumulator lifetime ending at mass $m$ cost $O((1+\log m)^2)$ even with growth by one level at a time. With destructive reuse, a lifetime ends as an incoming state or at the root. The former terms are included in $W$ and the latter costs $O(N)$. This proves \eqref{workeq}. In a sequential fold, incoming states are disjoint, so $W=O(N)$ by $S_v\le n_v$ and $(1+\log m)^2=O(m)$.
+
+For smaller-into-larger merges distribute each summand of $W$ uniformly over its original observations. Along the incoming visits of a given observation the masses at least double. The metadata charge sums to $O(\sum_{i\ge0}(1+i)^2 2^{-i})=O(1)$ by grouping masses in $[2^i,2^{i+1})$. The entry charge is at most one per visit up to mass $B$. In $[2^iB,2^{i+1}B)$ it is $O(2^{-i}(2+i)^2\log^2(3+i))$ by Theorem~\ref{space}, again summable. This gives $O(\log(2B))$ per original observation.
+
+Finally each incoming state contributes $O(M(N))$ even without choosing its direction, since $\log^2(2N)=O(M(N))$. A bounded number of copies on an edge costs $O(M(N))$ and can start additional accumulator lifetimes, each with at most that much extra metadata work. There are $O(P)$ edges.
+\end{proof}
+
+\begin{remark}
+The timed Spark extension always mutates its designated left receiver. The smaller-into-larger bound is an optional scheduling result requiring ownership of both inputs. Repeatedly encoding a growing receiver can add work outside the in-memory fold bound. Empty states contribute constant costs per visit. For a depth-two sequence of folds of disjoint groups, each observation is scanned at most once as incoming mass per stage, so the in-memory $O(N\log(2B))$ bound also holds without reorientation.
+\end{remark}
+
+\paragraph{Query and wire costs.}
+For $Q\ge1$ probabilities, the implementation sorts copies of the occupied portions of each level, sorts the target ranks and performs a heap merge of the runs. There are at most $S$ nonempty runs. This takes $O(S\log(2S)+Q\log(2Q)+\log(2N))$ time and $O(S+Q+\log(2N))$ temporary words. With $L$ allocated levels the private codec uses $44+4L+8S$ bytes, from two 32-bit fields, four 64-bit counts or keys, one 32-bit level count, a 32-bit length per level and 64 bits per key. No historical maximum buffer allocation is transmitted.

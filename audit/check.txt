@@ -1,0 +1,4 @@
+Ordered labelled trees, b=5: 30240
+Randomized exact-integer trials (including ties, unequal blocks and repeated flushes): 1200
+Spark 3.5.5 and 4.3.0 matched on 54 rows. Exact model cross-checked 28 deterministic cases.
+Uniform-over-trees retention fraction and upper bound on failure probability: 0.9908 1.0553106546885416e-06

@@ -1,0 +1,74 @@
+\section{Which fixed capacity schedules can work?}\label{converse}
+We now fix the representation and vary the capacities. Assume even $K_j\ge4$ chosen once for an accuracy $A>2$. A state contains only the level sequences, $N,D$ and extrema. Use the push and merge rules of Section~\ref{rm}, with unbounded exact counters. In particular an equal adjacent pair can carry without loss and an unequal sorted pair always promotes its larger member. A decoder must return an observed key and uses only this state and $p$. The next three statements are specific to these hypotheses.
+
+\begin{proposition}[Exact condition for the midpoint decoder]\label{exact}
+The decoder \eqref{target} satisfies \eqref{sparkgoal} on every input if and only if $\sum_{j\ge0}1/K_j\le 2/A$.
+\end{proposition}
+\begin{proof}
+Sufficiency is Theorem~\ref{accurate}. If some finite partial sum $c=\sum_{j=0}^J1/K_j$ exceeds $2/A$, take arbitrarily large $N$ divisible by every $2^j K_j$ for $j\le J$. Insert $N$ distinct keys. No equal pair can occur. At level zero all batches are full. Inductively level $j$ sees exactly $N/2^j$ keys, with no remainder through level $J$. Every batch is charged, so $D\ge cN$. Fix $1/A<p<\min\{1,c/2\}$. The decoder returns the minimum while $\fl{(p-1/A)N}>1$ for large $N$.
+\end{proof}
+
+A different query rule might avoid this particular use of the minimum. The following obstruction applies even to a decoder inspecting every retained key. It exploits the requirement to return a member of the input.
+
+\begin{lemma}[Identical states]\label{same}
+Suppose also that $K_j$ is nondecreasing. For each $J\ge0$ there are pairs of arbitrarily large inputs, with the same final state, consisting in each case of a common minimum, a set of common distinct high keys and $d$ copies of a single intermediate key. The intermediate keys of the two inputs differ. The length $N$ of either input satisfies
+\begin{equation}\label{product}
+        \frac{d}{N-1}=1-\prod_{j=0}^J(1-1/K_j).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Take positive distinct high keys. Use $z=-1$ on one input and $z=-2$ on the other. We will insert $-3$ last. A separate leaf of $2^j$ copies of $z$ yields exactly one $z$ at level $j$ by repeated equal carries and has zero charge. Merging this leaf inserts that single representative directly, so it does not disturb any lower partial buffer.
+
+We produce many full batches at level zero. Each contains $K_0-1$ fresh high keys and one $z$. It emits $K_0/2$ high keys, the same on both inputs. At each level $1\le j\le J$ we arrange that every full batch again contains just one $z$. Here is an explicit schedule, including the case when consecutive capacities do not divide each other.
+
+Each incoming block from below has $a=K_{j-1}/2\le K_j/2$ high keys. Immediately before a block arrives the level contains $r$ high keys and no $z$, with $0\le r\le K_j-2$. If $r+a<K_j-1$, let the block enter. Otherwise insert one $z$ of weight $2^j$ first, using the separate leaf. This insertion does not fill the level. During the block exactly one batch fills. The first sorted pair discards the sole $z$. All outputs are high and the residue $r+a+1-K_j$ lies between zero and $a-1\le K_j-2$. Thus the invariant persists and the new residue is $r+a$ modulo $K_j-1$. No high keys agree.
+
+For clarity, this preparation does not require pausing a recursive push. Before each level-zero batch, predict the cascade from the current buffer lengths. Proceed upward while the displayed test predicts a full batch, pre-inserting a single auxiliary leaf at each such level through $J$. None of these insertions fills its level. Then deliver the level-zero batch. The predictions are exact by the preceding argument.
+
+Take the number of level-zero batches to be a multiple of $\prod_{j=1}^J(K_j-1)$, with the empty product equal to one. If $m_{j-1}$ batches were produced below, the supplied high count is $m_{j-1}K_{j-1}/2$. The residue rule gives zero remainder and
+\[
+             m_j=\frac{m_{j-1}(K_{j-1}/2)}{K_j-1}
+\]
+full batches, since the unused denominator factors still divide $m_{j-1}$. All levels through $J$ finish empty. Higher levels receive identical high sequences on the two inputs. At each level $j\le J$ the high input mass is $(1-1/K_j)$ times its output mass. Here high input mass means the mass arriving from below, or the original positive keys at level zero. Multiplying these identities gives the fraction of original positive observations among all rows before the final minimum, proving \eqref{product}.
+
+All charges agree, because equality patterns and pair orders agree. Inserting the common last key $-3$ into the empty level zero makes the minima identical. The maxima already agree. The two stored states now coincide in every field.
+\end{proof}
+
+\begin{corollary}[Any decoder]\label{any}
+Under the hypotheses of Lemma~\ref{same}, validity of \eqref{sparkgoal} at all sizes forces
+\begin{equation}\label{necessary}
+ \prod_{j\ge0}(1-1/K_j)\ge 1-2/A,\qquad
+ \sum_{j\ge0}1/K_j\le-\log(1-2/A),
+\end{equation}
+where the last logarithm is natural.
+\end{corollary}
+\begin{proof}
+If the right side of \eqref{product} is $\lambda>2/A$ for some $J$, choose $p=\lambda/2$. For large $N$ the lower admissible rank exceeds one and the upper one is less than $d+2$, since $d=\lambda(N-1)$. Every admissible rank therefore has value $-1$ on one input and $-2$ on the other. Identical states preclude both answers. Take decreasing limits of the finite products and use $-\log(1-x)\ge x$.
+\end{proof}
+
+For instance, with capacities $4,4,4$ the smallest batch count in this construction is nine. There are 27 high observations and $9+2\cdot6+4\cdot4=37$ hidden observations, plus the common minimum. The model allows larger charges than the total mass when testing invalid schedules. The deployed schedule always satisfies $D\le N$.
+
+\begin{theorem}[Space criterion]\label{criterion}
+Let $f$ be nondecreasing on $[1,\infty)$, with $f\ge1$ and $f(2x)\le C f(x)$ for a constant $C$. For fixed $A>2$, there exists a nondecreasing capacity schedule of the above kind with a valid decoder and worst-case space $O(AH^2 f(H))$ for all input sizes if and only if
+\begin{equation}\label{series}
+                         \sum_{r=0}^{\infty} \frac{1}{f(2^r)} <\infty.
+\end{equation}
+This is a statement about schedules. To implement the sufficient direction it is enough to evaluate the specified capacities using an available upper bound for the series.
+\end{theorem}
+\begin{proof}
+If the sum is at most $W$, put $h=2^r$ and assign to every $h\le j+1<2h$ the even capacity
+\[
+                     K_j=2\max\{2,\ce{AW h f(h)/2}\}.
+\]
+These blocks partition the levels. The capacities are nondecreasing and their reciprocal sum is at most $1/A$. Theorem~\ref{accurate} applies. Summing the first $H$ capacities gives $O(AH^2 f(H))$ and the mass tail contributes at most $B$ as before. Doubling bounds $f$ by a polynomial, so the capacities themselves have logarithmic bit length at the reached levels for fixed $A$.
+
+Conversely, arbitrary finite occupancies $0\le u_j<K_j$ can be realized simultaneously. Merge $u_j$ separate leaves of $2^j$ equal observations each, with a different key for every leaf. These supply the requested entries directly, causing no further carries or full batches. For each large dyadic $h$, use only the $h$ levels $h\le j+1<2h$, taking $u_j=\min\{K_j-1,2^h\}$. The resulting $N$ is less than $2^{3h}$, hence $H\le 1+3h$. The assumed space bound and doubling give $\sum u_j=O(Ah^2 f(h))$. At fixed $A$ this is eventually less than $2^h$, so no occupancy was truncated. It follows that $\sum_{\rm block} K_j=O(Ah^2 f(h))$. Cauchy--Schwarz gives
+\[
+             \sum_{\rm block} \frac1{K_j}
+             \ \ge\ \frac{h^2}{\sum_{\rm block}K_j}
+             \ \ge\ \frac{c}{A f(h)}
+\]
+for some $c>0$ independent of $h$. Sum over disjoint blocks and apply Corollary~\ref{any}.
+\end{proof}
+
+In particular neither $O(AH^2)$ nor $O(AH^2\log(2+H))$ is attainable in this class. Every fixed power $\log^{1+\eta}(2+H)$ with $\eta>0$ suffices as the extra factor, by the ordinary series test. The tested version uses exponent two. Even this implementation attains its stated order on a subsequence at fixed $A$. Fill every level of block $r$ in \eqref{capacity} to one below capacity by the construction in the proof. Then $S=\Theta(BL_r^2(r+1)^2)$, and $H=\Theta(L_r)$ since the largest occupied index is $1+2L_r$ and capacities grow polynomially in $L_r$. Thus $S=\Theta(M(N))$ there. This lower bound does not cover adaptive capacities, alternate pair selection, extra rank metadata or algorithms without exact equal carries.

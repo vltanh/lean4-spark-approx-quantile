@@ -1,0 +1,168 @@
+\section{Spark's merge rule}\label{stock}
+We model the operations in \code{QuantileSummaries.scala} of Apache Spark 3.5.5 and 4.3.0 \cite{S35,S43}. Take finite, totally ordered keys and a common error $\eps=1/(2b)$ with integer $b\ge4$. Counts and floors in the model are exact. A list stores triples $(v_i,g_i,\Delta_i)$ in increasing key order with positive integer weight $g_i$ and nonnegative integer uncertainty $\Delta_i$. The original mass is $n=\sum_i g_i$. A tuple represents an occurrence of its key. The following description also specifies how to refine the order when keys coincide.
+
+\paragraph{Insert and flush.}
+Spark sorts a buffered batch and merges it into the old list, putting old samples first on equality. With $t$ the old mass plus the number of new observations processed so far, including this one, the new tuple is $(v,1,\fl{t/b})$. Its uncertainty is replaced by zero if it is the first element of the new list or the final buffered key placed after all old samples. A flush may be followed by compression. Both source versions buffer up to $50{,}000$ rows and use a default compression trigger of $10{,}000$ samples after an automatic flush. All lists are flushed and compressed before combination. The proofs permit extra flushes and compression sweeps except where the insertion order is specified.
+
+\paragraph{Merge.}
+For two nonempty compressed lists, perform a sorted merge, taking the right child first on equality. At the instant a tuple is emitted, let $n'$ be the opposite child's mass. Increase its $\Delta$ by $\fl{n'/b}$ if at least one opposite tuple has been emitted and at least one is still pending. Otherwise leave $\Delta$ unchanged. Compress at the combined mass. An empty input acts as an identity.
+
+\paragraph{Compress.}
+Starting with the last tuple as the current survivor, scan leftward down to index 2 in one-based indexing. Absorb a candidate $\ell$ into the current survivor $r$ if and only if
+\begin{equation}\label{strict}
+             g_\ell+g_r+\Delta_r<n/b.
+\end{equation}
+An absorption increases $g_r$ by $g_\ell$, preserving its key and uncertainty. On failure, finalize $r$ and make $\ell$ the current survivor. Preserve the first tuple separately when there is more than one. In particular both extrema survive. A failed comparison between eventual neighbors stays failed if the left survivor later grows. Hence another sweep at the same mass changes nothing. For output length $S$,
+\begin{equation}\label{adj}
+         g_{i-1}+g_i+\Delta_i\ge n/b\qquad(3\le i\le S).
+\end{equation}
+Exempting the first pair and retaining the strict inequality in \eqref{strict} are both essential.
+
+\paragraph{Cost and scope.}
+A merge of lengths $u,v>0$ reads $u+v$ tuples, constructs a merged sequence and scans it once in reverse. Its time is $\Theta(u+v)$ and temporary storage is $O(u+v)$ words. We count the logical aggregate separately from scheduling, fixed per-task buffers, JVM allocation and network encoding. The SQL digest encodes $24+24S$ bytes before transport compression. The Scala serializer writes two four-byte integers, a double, a long and then a double and two longs per tuple \cite{SQL}. Finite machines impose array and count limits. The growing families below refer to the natural exact-arithmetic model of the source, with experiments at representable sizes.
+
+\begin{lemma}[Prefix deficit]\label{prefix}
+Let $F(x)$ count original occurrences at most $x$, and let $G(x)$ sum the retained weights at most $x$. After any sequence of the preceding operations on a flushed list,
+\begin{equation}\label{prefixbound}
+                 0\le F(x)-G(x)\le\fl{n/b}.
+\end{equation}
+The same assertion holds at strict cuts and at cuts in the refined order of occurrences.
+\end{lemma}
+\begin{proof}
+Refine ties among raw occurrences by the batch order, with old occurrences before new ones on insertion and the right subtree before the left on merging. These rules preserve the order internal to each child. Write $L_i=\sum_{j\le i}g_j$ and $R_i$ for the true one-based rank of the retained occurrence. We maintain
+\begin{equation}\label{inv}
+       L_i\le R_i\le L_i+\Delta_i,\qquad
+       g_i+\Delta_i\le 1+\fl{n/b}.
+\end{equation}
+These imply \eqref{prefixbound}. At any cut the last retained occurrence below it certifies $G\le F$. If $i$ is the first survivor above the cut, then $F-G\le R_i-1-L_{i-1}\le g_i+\Delta_i-1$. Missing neighbors use $G=0$ or $F=G=n$ as appropriate, with $L_0=0$.
+
+Initially the claims are vacuous. Insert the sorted batch one key at a time without intervening compression. For an old survivor, the changes to $L_i$ and $R_i$ coincide. For the new occurrence, $R_i-L_i$ equals the deficit at its insertion cut before it arrived. The preceding paragraph bounds this by $\fl{(t-1)/b}$. At either exceptional position the deficit is zero since the extrema survive. The second inequality in \eqref{inv} is immediate for the new tuple and weakens for the old ones.
+
+In a merge, $R_i-L_i$ increases by the deficit at the corresponding cut of the opposite list. When no opposite sample precedes or follows that cut, its deficit vanishes by extremum preservation. Otherwise the increment is covered by the added uncertainty. The second bound follows from $\fl{x}+\fl{y}\le\fl{x+y}$. Finally, absorption into a successor preserves the cumulative weights and ranks of all surviving tuples. Inequality \eqref{strict} maintains the second bound for the only changed weight. This completes the simultaneous induction.
+\end{proof}
+
+\section{A counterexample independent of merge order}\label{bad}
+\begin{theorem}[Interior survival]\label{survive}
+Partition $i$, $0\le i<P$, receives the $b$ keys
+\[
+                   jP+i,\qquad 0\le j<b,
+\]
+in increasing order. At every node with $p$ leaves of every ordered binary merge tree, each of the $(b-2)p$ occurrences with $1\le j\le b-2$ survives with $(g,\Delta)=(1,p-1)$. In particular $S\ge(b-2)p+2$. The same conclusion holds, counting occurrences, if each leaf consists of $0$, then $b-2$ copies of $1$, then $2$.
+\end{theorem}
+\begin{proof}
+Call the first and last observation of each partition low and high, respectively. The others are middle observations. The three groups remain separated by value. At a leaf no absorption is possible and every uncertainty is zero, since the $b$th insertion is the last key and a maximum.
+
+We prove a second assertion simultaneously. At a node with $p\ge2$ leaves, the high observations occupy two tuples with weights $1,p-1$ in that order. The first has uncertainty at least $p-2$, and the last has uncertainty zero. All their mass is high. At a single leaf the only high tuple has weight one and uncertainty zero.
+
+Merge two children. The first high tuple in the sorted union has weight one. If it comes from a child with $r$ leaves, the opposite child has emitted a low tuple but still has a high tuple. Its uncertainty therefore rises by $p-r$ to at least $p-2$, also when $r=1$. The final high has zero uncertainty because it is emitted after the other child is exhausted. The high tuples other than the first have total weight $p-1$. Each partial suffix of them has weight $<p$, so the reverse scan coalesces them all into the last tuple. Adding the first high would reach $p$ and fails \eqref{strict}.
+
+The first high cannot absorb a middle tuple because $1+1+(p-2)=p$. Each middle tuple lies between opposite extrema, so by induction its new uncertainty is $(r-1)+(p-r)=p-1$ for its own child size $r$. Scanning leftward, each rejects its predecessor. The global minimum also survives. The argument uses only the separation of the three groups, and therefore covers the specified ties.
+\end{proof}
+
+\begin{corollary}[Tree cost]\label{cost}
+For a tree $T$ with $P\ge2$ leaves of size $b$, its worst-case total merge work is
+\[
+     \Theta\left(b\sum_{\ell\text{ leaf of }T}\operatorname{depth}_T(\ell)\right).
+\]
+In particular a sequential fold costs $\Theta(bP^2)$ and a perfect binary tree costs $\Theta(bP\log P)$. Both have worst-case final size $\Theta(bP)$.
+\end{corollary}
+\begin{proof}
+At an internal node with $p$ descendant leaves the input lengths sum to at most $bp$ and, by Theorem~\ref{survive}, at least $(b-2)p$ on one common input. Sum over nodes by counting each leaf once for every proper ancestor. For a fold the subtree sizes are $2,\ldots,P$. In a perfect tree all depths equal $\log_2 P$.
+\end{proof}
+
+\subsection{The depth-two schedule}
+In Spark 3.5.5 the RDD method uses \code{RDD.treeAggregate} with default depth two and a final driver fold \cite{RDD}. For $P=k^2$, $k\ge3$, the scale is $k$. The reduction loop initially tests $k^2>k+\ce{k^2/k}$ and sets the partition count to $k$. It groups by partition index modulo $k$. The next test $k>k+\ce{k/k}$ fails. Thus the driver receives $k$ groups of $k$ leaves each. Empty identities do not affect the proof. This describes that RDD implementation. Spark 4.3.0 uses a SQL aggregation for the public DataFrame method \cite{S43}, so the driver schedule does not automatically transfer across releases.
+
+\begin{corollary}\label{driver}
+In this depth-two computation the driver's worst-case merge work is $\Theta(bk^3)$ and its peak logical summary space is $\Theta(bk^2)$.
+\end{corollary}
+\begin{proof}
+Whatever the executor-side orders and the group arrival order, after $t$ groups the driver's state has between $(b-2)kt+2$ and $bkt$ tuples on the construction. The merges for $2\le t\le k$ cost $\Theta(bkt)$ each. Summation yields the time bound. The final list alone gives the space lower bound. The sum of all input lengths is at most $bk^2$ and the working lists require at most a constant multiple of this. Substitution into the two cited formulas yields Table~\ref{est}.
+\end{proof}
+
+\subsection{Large partitions and small tolerances}
+An interval $I=(u,v]$ is bracketed by a leaf if it has a key at most $u$ and a key strictly above $v$. For a surviving occurrence define its available weight by
+\[
+                          C=n/b-\Delta .
+\]
+At insertion $C\ge0$. While a tuple survives, $C$ cannot decrease. A sibling of mass $t$ contributes $\{t/b\}$ if it increases the uncertainty and $t/b$ otherwise, where $\{z\}=z-\fl z$. A weight starts at one and every increase leaves it strictly below $C$, so at every stage
+\begin{equation}\label{credit}
+                         g\le\max(1,C).
+\end{equation}
+
+\begin{theorem}\label{fat}
+Let each leaf have $s=mb$ rows for an integer $m\ge1$, bracket a common $I$ and contain $s-2$ observations in $I$. For every node with $p$ leaves,
+\[
+                     S\ge (b-1-2/m)p .
+\]
+This holds for any local ordering and any valid flush schedule.
+\end{theorem}
+\begin{proof}
+For a survivor inside $I$, the end-of-leaf value of $C$ is at most $m$. Opposite extrema bracket it at every merge and all sibling masses are multiples of $b$. Thus $C$ never increases on the merge path. By \eqref{credit} the survivor weighs at most $m$. By subtracting the prefix bounds at $v$ and $u$, the weight in $I$ is at least $(s-2)p-\fl{sp/b}$. Divide by $m$.
+\end{proof}
+
+For example choose $b=m=P=k^2$. Then $N=P^3$, $\eps=1/(2P)$ and $\eps N/P=P/2$. The sequential driver requires $\Omega(P^3)$ work versus $O(P^2\log P)$ in \cite{Cao}. The depth-two driver needs $\Omega(P^2)$ space and $\Omega(P^{5/2})$ work versus $O(P^{3/2}\log P)$ for both in \cite{Tree}. This comparison avoids logarithms of small local arguments and satisfies the small-error regime discussed in both papers. A construction with all distinct keys again uses the cyclic assignment with $0\le j<s$.
+
+\section{Independent continuous observations}\label{random}
+Continuous i.i.d.\ observations have the same relative order as independent uniforms on $[0,1]$. We work with these coordinates. The results describe input probability. The algorithm itself makes no random choices.
+
+\begin{theorem}[One event for all trees]\label{finite}
+For $P$ leaves of $b$ observations each, $0<a<1/2$ and $d>0$, with probability at least
+\begin{equation}\label{prob}
+         1-2P e^{-ab}-\exp\left(-\frac{Nd^2}{4a+d}\right)
+\end{equation}
+every binary merge tree retains at least $(1-2a-d-1/b)N$ tuples at the root.
+\end{theorem}
+\begin{proof}
+A given leaf fails to bracket $I=(a,1-a]$ with probability at most $2(1-a)^b$. Except on an event of probability at most $2P e^{-ab}$ every leaf brackets $I$. On this event each survivor in $I$ has weight one by \eqref{credit}. The outside count $X$ is binomial with parameters $N,2a$. Writing $\mu=2aN$, exponential Markov gives
+\[
+  \Prob\{X\ge (1+t)\mu\}\le
+   \exp[-\mu((1+t)\log(1+t)-t)]
+   \le\exp[-\mu t^2/(2+t)].
+\]
+Indeed $\E e^{\lambda X}\le\exp(\mu(e^\lambda-1))$, and we choose $\lambda=\log(1+t)$. The last inequality follows by differentiating and using $\log(1+t)\ge2t/(2+t)$ for $t\ge0$, itself immediate by differentiation. Set $t=d/(2a)$. Off these two exceptional events the raw count in $I$ is at least $(1-2a-d)N$. Lemma~\ref{prefix} loses at most $N/b$ in the interval. Both events depend only on the leaves, permitting even a data-dependent tree.
+\end{proof}
+At the default SQL accuracy $10{,}000$, take $b=5{,}000$, $P=256$, $a=0.004$ and $d=0.001$. The fraction is $0.9908$ and the failure bound is less than $1.056\cdot10^{-6}$. This is a finite-sample result. The first error term in \eqref{prob} eventually becomes uninformative at fixed $b$.
+
+\begin{theorem}[Fixed accuracy]\label{whp}
+For fixed $b\ge50$ and a fixed perfect binary tree on $P=2^h$ leaves of $b$ independent observations each, the probability that $S\ge0.76N$ tends to one as $h\to\infty$.
+\end{theorem}
+\begin{proof}
+Set $I=(0.1,0.9]$ and $\rho=0.9^b$. For each $s=1,2,4,\ldots,P/2$, let $M_s$ count the $s$-leaf blocks not bracketing $I$. For a final survivor in $I$, the initial $C$ is at most one. At a merge with opposite size $s$ in leaves it can gain at most $s$, and only if the opposite block fails to bracket $I$. Each such block has at most $bs$ original occurrences in its sibling. Summing \eqref{credit} over root survivors in $I$, the excess of their total weight over their number is at most $b\sum_s s^2 M_s$.
+
+At one level the $P/s$ blocks are independent and each fails with probability at most $2\rho^s$. For $Z=P^{-1}\sum_s s^2 M_s$ this gives
+\[
+ \E Z\le2\sum_{s\ge1}s\rho^s=\frac{2\rho}{(1-\rho)^2}<0.0105,\qquad
+ \|Z-\E Z\|_2\le\sum_{s\ge1}\sqrt{2s^3\rho^s/P}=O(P^{-1/2}).
+\]
+We enlarged each sum to all positive integers and used the triangle inequality across levels. The fraction of observations in $I$ has mean $0.8$ and variance $0.16/N$. By Chebyshev's inequality, with probability tending to one the retained fraction is at least $0.8-1/b-0.0105-o(1)>0.76$, using Lemma~\ref{prefix} and the excess bound.
+\end{proof}
+
+\section{The effect of one extra observation}\label{arith}
+For fixed integers $s\ge b\ge4$ let $\alpha=s/b$ and consider a perfect tree on $P=2^h$ leaves of $s$ rows. Put $D_0^*=0$ and
+\[
+                       D_h^*=\sum_{j=0}^{h-1}\{2^j\alpha\}.
+\]
+\begin{theorem}\label{phase}
+The worst root size is $\Theta(N/(1+D_h^*))$. The worst merge work is $\Theta(N\sum_{j=0}^{h-1}(1+D_j^*)^{-1})$. In particular, as $P$ increases,
+\[
+\begin{array}{lcc}
+\text{Reduced denominator of }\alpha & \text{root size} & \text{merge work}\\ \hline
+\text{power of two (including 1)} & \Theta(N)&\Theta(N\log P)\\
+\text{has an odd factor greater than 1}&\Theta(N/\log P)&\Theta(N\log\log P).
+\end{array}
+\]
+\end{theorem}
+\begin{proof}
+Every survivor has $C\ge D_h^*$ because its opposite masses are $2^js$. By \eqref{adj}, $g_{i-1}+g_i\ge C_i$ for $i\ge3$, so $(S-2)D_h^*\le2N$. Combine with $S\le N$ and $D_h^*\le h$ for the upper bound. For the lower bound, place $s-2$ keys in a common bracketed interval at each leaf. Every survivor there has $C\le\alpha+D_h^*$ and the weight there is at least $(s-2)P-\fl{N/b}\ge N/4$. Use \eqref{credit} and $\alpha\ge1$. The same construction works simultaneously at every height. At height $j$ the $P/2^j$ subtrees therefore contribute in total $\Theta(N/(1+D_j^*))$ input tuples to the next level in the worst case. Sum over $j<h$.
+
+For reduced denominator $q$ a power of two, the terms of $D_h^*$ eventually vanish. Otherwise none vanishes and each is at least $1/q$. The second case gives a harmonic sum in $h$.
+\end{proof}
+
+\begin{proposition}[An unbalanced contrast]\label{foldextra}
+For the same fixed $s,b$ with $f=\{s/b\}>0$, a sequential fold retains $O(\sqrt P)$ tuples at its root.
+\end{proposition}
+\begin{proof}
+All survivors originating before the last $r$ leaves have gained at least $rf$ in $C$. Exclude the first two survivors and the at most $rs$ survivors from those last leaves. Summing \eqref{adj} over the remainder yields $S\le 2+rs+2N/(rf)$. Take $r=\ce{\sqrt P}$.
+\end{proof}
+For $s=b+1$ this upper bound applies even if $b$ is a power of two, when the balanced worst case remains linear. We do not claim a matching sequential lower bound.

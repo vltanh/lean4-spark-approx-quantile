@@ -1,0 +1,90 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[letterpaper,textwidth=6.02in,textheight=9in,centering,headsep=16pt]{geometry}
+\usepackage{amssymb,booktabs,microtype}
+\usepackage[unicode,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\hypersetup{pdftitle={When Spark retains almost every observation. RankMerge and deterministic distributed quantiles},pdfsubject={RankMerge and deterministic distributed quantiles}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}\newtheorem{remark}[theorem]{Remark}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\fl}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\ce}[1]{\left\lceil #1\right\rceil}
+\newcommand{\spar}{\textsc{Spark}}
+\newcommand{\RM}{\textsc{RankMerge}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\jumpto}[2]{\href{#1}{#2}}
+\setlength{\emergencystretch}{1.8em}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.11}
+\allowdisplaybreaks[1]
+\makeatletter\let\inputrows\@@input\makeatother
+\raggedbottom
+\title[Spark quantile merges and RankMerge]{When Spark retains almost every observation\\[4pt]
+RankMerge and deterministic distributed quantiles}
+\date{December 19, 2026}
+\subjclass[2020]{Primary 68W15, 68W40. Secondary 68P10, 68W25}
+\keywords{Quantile summary, mergeability, deterministic rank error, Apache Spark, streaming algorithms}
+\begin{document}
+\begin{abstract}
+Apache Spark merges approximate quantile summaries by increasing rank uncertainty and then compressing. We give $P$ partitions of $b$ observations each for which every binary merge tree retains at least $(b-2)P+2$ tuples at error $1/(2b)$. A sequential fold takes $\Theta(bP^2)$ work. The depth-two aggregation used by Spark 3.5.5 takes $\Theta(bP^{3/2})$ driver work and $\Theta(bP)$ driver space on square partition counts. These bounds contradict driver cost estimates in two analyses of Spark quantiles. For independent continuous observations at the default SQL accuracy, a finite bound guarantees at least $99.08\%$ retention for all trees on 256 such partitions with probability above $0.9999989$.
+
+We give a deterministic alternative, RankMerge, that uses no final size estimate. At fixed accuracy it has polylogarithmic space and linear work for an in-memory fold. We characterize the space bounds possible for its family of fixed buffer capacities by a convergent-series criterion. Across two Spark releases, RankMerge reduced median time in seven of eight local SQL comparisons. On 64 partitions of uniform data it was $4.62$ to $5.50$ times faster. In one four-partition test it took $27\%$ longer.
+\end{abstract}
+\maketitle
+\section{Introduction}\label{intro}
+A distributed percentile query has a particularly small answer. The work needed to produce it depends on what survives each intermediate merge. On $1{,}280{,}000$ pseudorandom doubles split across 256 partitions, Spark's percentile aggregate retained $1{,}279{,}614$ tuples after a balanced reduction. Its serialized root occupied $30{,}710{,}760$ bytes. The raw doubles occupy $10{,}240{,}000$ bytes. Why does a summary with a nonzero error allowance keep almost every observation?
+
+The answer lies in the interaction of two local rules. An interior sample receives an uncertainty increment proportional to the size of the opposite child. The threshold that permits its weight to grow increases by almost exactly the same amount. In an aligned example the two increments cancel at every merge. Balancing the tree saves work while leaving this cancellation intact.
+
+\subsection{Which estimates are affected?}
+Let $N$ denote total rows, $P$ nonempty partitions and $\eps$ additive rank tolerance as a fraction of $N$. We count words and operations on tuples. We test the following formulas with their respective schedules.
+\begin{itemize}
+\item Cao, Saloni and Harrison \cite[Sec.~IV-E2, eq.~(7)]{Cao} analyze merging all $P$ summaries by a driver fold. Their driver time is $\Theta((P/\eps)\log(\eps N))$.
+\item Harrison and Cao \cite[Sec.~VI-B, Table~V]{Tree} correct the schedule for Spark 3.5.5. Their \emph{Spark GK Sketch} row gives driver time $O((\sqrt P/\eps)\log(\eps N))$ and driver memory $O((\sqrt P/\eps)\log(\eps N/\sqrt P))$.
+\end{itemize}
+We use the specific arXiv versions cited below. The second source is a preprint. These estimates concern the sketch phase. Our results leave the correctness of the separate exact selection step and the classical sequential Greenwald--Khanna (GK) theorem \cite{GK} intact. The estimates have overlapping authors. Their existence alone does not establish a consensus.
+
+\begin{table}[ht]
+\caption{Driver costs when $P=k^2$, $\eps=1/(2b)$ and $N=bP$. The last column is attained by one arrangement of distinct values.}\label{est}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Operation & Estimate in \cite{Cao,Tree} & This paper\\ \midrule
+Sequential fold, time & $\Theta(bP\log P)$ & $\Theta(bP^2)$\\
+Depth two, time & $O(b\sqrt P\log P)$ & $\Theta(bP^{3/2})$\\
+Depth two, memory & $O(b\sqrt P\log P)$ & $\Theta(bP)$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Contributions}
+Section~\ref{stock} specifies the source-level rules. Section~\ref{bad} proves Table~\ref{est}, including the exact internal tuples that survive every tree. It also covers growing partitions with $\eps N/P\to\infty$ and $\eps\le 1/P$. Section~\ref{random} gives an input event sufficient for \emph{all} trees and a separate fixed-accuracy limit for balanced trees. Section~\ref{arith} identifies how rounding changes the worst case.
+
+Section~\ref{rm} develops \RM, a comparison summary for arbitrary binary merge trees. Let $A$ be the positive integer accuracy, $B=\max(2,A)$ and
+\begin{equation}\label{H}
+ H=1+\ce{\log_2\max(1,N/B)},\qquad M(N)=B H^2\log^2(2+H).
+\end{equation}
+The summary occupies $O(\min\{N,M(N)\})$ words for nonempty input and returns an observed key with Spark's rank guarantee at $\eps=1/A$. Section~\ref{work} proves $O(N\log(2B))$ work for building and folding disjoint summaries into a persistent accumulator. The same bound holds on any tree if ownership permits directing the smaller input into the larger one. We distinguish this option from Spark's fixed receiver.
+
+There is also a consequence for a conjecture of Agarwal et al.~\cite[Sec.~3.2]{Merge}. They conjectured that a deterministic mergeable comparison summary for quantiles requires linear space. Corollary~\ref{comparison} refutes this general prediction even when the final size is unknown. The earlier framework of Bagchi et al.~\cite{Bagchi} already implies the same conclusion and even yields the same space order by a choice of summable error weights. We make no claim to the first resolution. Section~\ref{prior} gives the argument and compares the deterministic mergeability theorem of Karnin and Liberty \cite{KL}.
+
+Section~\ref{converse} proves a converse for this particular architecture. For nondecreasing, input-independent capacities and a regular growth function $f$, a bound $O(AH^2 f(H))$ is attainable precisely when $\sum_{r\ge0}1/f(2^r)$ converges. The negative direction constructs different inputs with identical retained states. Section~\ref{experiments} compares the implementations. We report both summary sizes and timings.
+
+\subsection{Two meanings of deterministic}
+A deterministic rank guarantee holds for each input and every allowed merge tree, with no failure probability. Two trees can return different admissible values. We do not require a unique byte representation of the multiset. In particular, empirical speedups, the number of retained keys and the rank guarantee are three distinct statements.
+
+\input{stock}
+\input{construction}
+\input{limits}
+\input{experiments}
+\input{related}
+\input{refs}
+\end{document}

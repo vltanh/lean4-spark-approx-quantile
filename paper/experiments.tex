@@ -1,0 +1,104 @@
+\section{Implementation and experiments}\label{experiments}
+\subsection{What was run}
+The accompanying artifact contains the source, two compiled opt-in Catalyst extensions, unmodified Spark class probes, a PySpark wrapper, exact-integer models and trial records. The builds target Spark 3.5.5 with Scala 2.12 and Spark 4.3.0 with Scala 2.13. Runs used Linux and OpenJDK 21.0.13 on a shared host. The processor counts below are those visible to the JVM. All jobs were local.
+
+The SQL function \code{rank\_percentile} takes a value, a scalar or array of probabilities and an optional positive accuracy (default $10{,}000$). The built-in aggregate supplies analysis rules. Our extension uses its own state, update, merge, query and wire format. It orders keys via signed 64-bit representations, preserving integral values beyond $2^{53}$ and supporting decimals through precision 18. It skips nulls, and orders floating NaNs last. The DataFrame-style helper casts to doubles and omits NaNs as in the documented numerical domain. Inputs equal under the application order may use a finer internal ordering, as for signed zeros. Coarsening such an equality class only enlarges the acceptable rank interval. The helper uses $A=\ce{1/\eps}$ for positive tolerances within range. For zero or an excessive reciprocal it selects the maximum signed 32-bit accuracy. At this setting no lossy compaction fits in a JVM array, so successful executions are exact up to the input and probability representations. They can exhaust memory.
+
+The query computes \eqref{target} with exact decimal arithmetic on the supplied binary64 probability. Boundary ranks may differ from a floating product rounded before taking a ceiling. The theorem uses exact counts. Implementations have signed 64-bit count, JVM allocation and per-record limits. The encoding cannot consume an existing Spark aggregate checkpoint. These builds rely on version-specific internal APIs.
+
+\subsection{Stock behavior}
+The independent integer model exhausts $6!\cdot42=30{,}240$ ordered labelled binary trees on six leaves of size five, verifies the middle tuples, and checks 1,200 randomized cases with repeated keys, variable lengths and multiple flushes. The Scala probe uses the actual \code{PercentileDigest} and \code{QuantileSummaries} classes. All 54 probe configurations agree across releases, including the encoded lengths. The model additionally recomputes 28 smaller deterministic configurations. For aligned cases the probe checks that the floating threshold at each merge equals its intended integer. This test makes no assertion about arbitrary binary64 floors beyond the tested values.
+
+\begin{table}[ht]
+\caption{The same integers $0,\ldots,51{,}199$ in $1{,}024$ partitions of 50. The two-level order first groups indices modulo 32. Reads sum both input lengths over nonempty binary merges.}\label{probe}
+\centering\small
+\begin{tabular}{@{}llrrr@{}}\toprule
+Placement & Schedule & Root tuples & Reads & Root bytes\\\midrule
+\inputrows proberows.tex
+\bottomrule\end{tabular}
+\end{table}
+
+Table~\ref{probe} isolates placement while keeping the entire input multiset fixed. At $b=5{,}000$, $P=256$, the balanced cyclic and three-key instances both gave $1{,}279{,}500$ tuples, while uniform inputs gave $1{,}279{,}614$. The latter is $99.970\%$ retention. The probability bound of Theorem~\ref{finite} concerns ideal independent continuous draws. A seeded run illustrates it but does not test a tail probability of order $10^{-6}$.
+
+We also ran a single-column version of the 3.5.5 RDD operations on the cyclic data with two local workers and a 768 MiB driver. There were 16 driver calls including the identity. Incoming lists totaled $1{,}279{,}648$ tuples. The root retained $1{,}279{,}583$. The public \code{approxQuantile} and the instrumented run returned the same median, $639{,}871$. Arrival order affects final counts. An earlier attempt with a larger configured heap was terminated by the host. The artifact records the completed run and the retry settings.
+
+\subsection{End-to-end SQL comparison}
+For each engine and workload we timed five actions after one warm-up pair. We alternated order on the same materialized, cached data. Each action began before the SQL invocation and ended after collection. The requested probabilities were $0,.01,.5,.95,.99,1$ in one array. The stock baseline was \code{percentile\_approx}. Verification used independently sorted values per group, outside timing. All 80 measured actions passed the rank checks for both implementations combined. These are checks of the reported runs, without an inference about all stock inputs.
+
+\begin{table}[ht]
+\caption{Complete SQL actions in milliseconds, median (minimum--maximum). The ratio divides the stock median by the RankMerge median before rounding.}\label{sqltab}
+\centering\small
+\begin{tabular}{@{}lcrrr@{}}\toprule
+Spark & Case & Stock & RankMerge & Ratio\\\midrule
+\inputrows sqlrows.tex
+\bottomrule\end{tabular}
+\end{table}
+
+Case R uses $320{,}000$ uniform values, one group and 64 partitions. Case G has $640{,}000$ values, eight equal groups and 16 partitions. Case U has $510{,}073$ values, 37 partitions and 16 uneven groups of sizes $16{,}336$ to $127{,}955$, formed by $\fl{16U^2}$ for uniform $U$. All three use $A=10{,}000$. Case L uses $320{,}000$ values, one group, four partitions and $A=100$. R, G and L used Scala, an 850 MiB heap, four configured shuffle partitions and adaptive execution disabled. Plans were checked for the requested aggregate and an exchange. U used PySpark, a 690 MiB heap, three configured shuffle partitions and the default adaptive setting. All used two local worker threads.
+
+The largest SQL gain occurred on R. The median on L increased by about $27\%$ on Spark 3.5.5, with overlapping timing ranges. The sign changed across releases. The five trials show variability and do not support a universal speedup or a comparison between releases.
+
+\subsection{Direct JVM measurements}
+Tables~\ref{jvm} and \ref{size} give all direct comparisons. Each test builds fresh leaf states, executes the designated merges and issues one query for
+\[
+     0,\ .001,\ .01,\ .05,\ .25,\ .5,\ .75,\ .9,\ .95,\ .99,\ .999,\ 1.
+\]
+The timed path includes observing summary lengths for instrumentation. Reading the stock leaf summary forces its final compression. Input generation, sorting the reference, answer verification and final serialization are outside the timed interval. Each release used three initial warm-up workloads, three iterations each, then five alternating trials per engine and case. The JVM used serial garbage collection, three active processors and a 1,080 MiB heap limit. The raw data separate build, merge, query and serialization times.
+
+\begin{table}[ht]
+\caption{Direct JVM medians in milliseconds. B denotes a balanced tree, T two sequential levels grouped by index modulo $\sqrt P$, F a fold, and a dash a single leaf. RM denotes RankMerge.}\label{jvm}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlcrrrrrrr@{}}
+\toprule
+& & & & & & \multicolumn{2}{c}{Spark 3.5.5}&\multicolumn{2}{c}{Spark 4.3.0}\\
+\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+ID&Keys&Tree&$P$&$N$&$A$&Stock&RM&Stock&RM\\ \midrule
+\inputrows jvmrows.tex
+\bottomrule\end{tabular*}
+\end{table}
+
+\begin{table}[ht]
+\caption{Final entries and encoded bytes for the IDs in Table~\ref{jvm}. Both builds agreed on these counts. Root lengths use the serializers. Leaf totals use the exact format lengths. $D$ is the RankMerge certificate.}\label{size}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Root entries}&\multicolumn{2}{c}{Root bytes}&\multicolumn{2}{c}{Sum of leaf bytes}&\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ID&Stock&RM&Stock&RM&Stock&RM&$D$\\\midrule
+\inputrows sizerows.tex
+\bottomrule\end{tabular*}
+\end{table}
+
+Uniform keys use \code{java.util.Random} seeded with $20261219$. The skew mixture has $85\%$ zeros in expectation and otherwise $\exp(2Z)$ for standard normal $Z$. Ranges are disjoint consecutive blocks. The three-key and cyclic cases are the constructions of Theorem~\ref{survive}. The stock-only probe generates random leaves in traversal order, whereas the JVM benchmark generates them first by partition index. This accounts for the distinct two-level random trials.
+
+In case 1 the Spark 4.3.0 median fell from $2{,}375.45$ to $263.95$ ms. The largest distance from $pN$ to an occurrence of a returned \RM{} value was 26 rows against a nominal allowance of 128. The ratio of final byte counts was $191.86$ but the leaf byte ratio was only $3.00$ to two decimals. Neither quantity measures network traffic or peak heap. The stock root was slightly smaller in case 7 and about $10.7$ times smaller in case 11. Cases 13--15 increase the partition count at fixed local size. On 4.3.0 stock times increased from 126 to 423 to 1,611 ms, compared with 1.86, 2.55 and 4.57 ms. The 3.5.5 timings show why an asymptotic claim should rest on the proof.
+
+\subsection{Separating the schedule from the implementation}
+On distinct keys the counts can be computed exactly without timing. Put $t_0=N$, $q_j=\fl{t_j/K_j}$ and $t_{j+1}=q_jK_j/2$. Then
+\begin{equation}\label{counts}
+ S=\sum_j(t_j-q_jK_j),\qquad D=\sum_j 2^j q_j .
+\end{equation}
+Indeed no equal carries occur, and the number of full batches at a level is the total mass of entries arriving there, in units of that level, less the final residue, divided by $K_j$. Across merges the buffers combine without losing a partial batch. Induction from level zero proves the recurrence for every tree.
+
+For comparison, give a fixed-capacity scheme advance knowledge of an upper bound $U$. Set $H_U$ by \eqref{H} with $N=U$ and choose $K=2\ce{AH_U/4}$ throughout, for the two horizons below. Then $K\ge A$ and at most $H_U$ levels can compact since $2^jK\le U$. The reciprocal budget for these levels is at most $2/A$. A second comparison uses $K_j=2\ce{A(j+1)(j+2)/4}$, whose reciprocal sum is at most $2/A$ by telescoping. Both use the same pair rule. These are analytic comparisons with explicit policies, without timing other software.
+
+\begin{table}[ht]
+\caption{Exact root entries for distinct keys, $A=10{,}000$. The first policy knows $U$ in advance. The other two have no horizon.}\label{profile}
+\centering\small
+\begin{tabular}{@{}rrrrr@{}}\toprule
+$U$ & $N$ & Fixed & Quadratic & RankMerge\\\midrule
+$1{,}280{,}000$ & $1{,}000{,}000$ & 60,000 & 90,000 & 60,000\\
+& $1{,}279{,}999$ & 139,999 & 129,999 & 139,999\\
+& $1{,}280{,}000$ & 20,000 & 125,000 & 20,000\\\addlinespace
+$10^9$ & $10^7$ & 280,000 & 275,000 & 200,000\\
+& $10^8$ & 280,000 & 905,000 & 300,000\\
+& $10^9$ & 415,000 & 1,405,000 & 680,000\\
+\bottomrule\end{tabular}
+\end{table}
+
+In case 1, $H_U=8$ and the fixed policy uses $40{,}000$ slots per level, exactly matching the first six levels of \RM. Neither policy compacts a seventh level for these inputs. The final observation triggers six compactions. The favorable ratio at $1{,}280{,}000$ rows thus overstates the reduction at nearby sizes, although case 5 confirms a substantial gain with 5,001 rows per partition. At $10^9$ rows the horizon-tuned policy retains fewer entries. The last three rows of Table~\ref{profile} are formula evaluations only.
+
+\subsection{Verification and limitations}
+On each release the independent rank validator checked 7,670 states, 165,466 prefixes and 584,293 requests. It includes every binary stream through length nine at six accuracies, random merge trees, sorted and reverse inputs, repeated keys, serialization round trips, special floating values and a doubling test to $2^{62}$ equal observations with a subsequent overflow check. The wrapper and SQL tests cover empty inputs, invalid arguments, dates, timestamps, decimal values and integral values beyond binary64 exactness. The separate model for Section~\ref{converse} checks 125 nondecreasing schedules of one to four levels drawn from $\{4,6,8,10,12\}$, including both hidden-value inputs. These tests complement the proofs. The software has not been formally verified.
+
+The workloads use synthetic data. We did not measure network compression, spilling, cluster contention, stateful streaming, vendor distributions, or sustained many-group peak memory. The raw timing files record a single shared-host campaign. The theorems bound work and rank error. Estimating production latency requires measurements on the intended deployment.
