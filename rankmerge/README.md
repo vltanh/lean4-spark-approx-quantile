@@ -1,6 +1,6 @@
 # RankMerge for Spark
 
-An opt-in SQL aggregate for deterministic approximate percentiles. The release includes two version-specific JVM extensions, a PySpark wrapper, Scala source, tests, raw timings, summary CSV and a technical report. The SQL name is `rank_percentile`. It leaves the built-in functions unchanged. No external service is needed.
+An opt-in SQL aggregate for deterministic approximate percentiles. The distribution includes version-specific JVM extensions, a PySpark wrapper, Scala source, tests, timings and a [technical report](rankmerge_report.pdf). The SQL name is `rank_percentile`. It leaves the built-in functions unchanged. No external service is needed.
 
 ## Run it
 
@@ -46,16 +46,18 @@ The DataFrame-style helper follows Spark's double rank domain. It excludes NaNs 
 ## Guarantees and limits
 
 - For a nonempty input of N rows and any fixed binary merge tree of summaries with a common A, every output is an input value whose one-based rank interval intersects [floor((p−1/A)N), ceil((p+1/A)N)]. Equal values occupy a range of ranks. The endpoints return the actual minimum and maximum.
-- The rank bound is deterministic. Changing partitioning or merge order can change the selected value. This guarantee concerns ranks, not numeric relative error.
+- The rank bound is deterministic. Changing partitioning or merge order can change the selected value. The tolerance applies to rank. The numeric distance between keys can be arbitrarily large.
 - The state stores an exact observation count and an integer upper bound on cumulative rank deficit. It uses a private, versioned encoding. It cannot consume stock Spark states. Do not reuse a stateful streaming checkpoint from another aggregate. Internal bytes are designed for trusted Spark execution.
-- Like Spark's array-backed operators, execution is subject to memory, 32-bit array and signed 64-bit count limits. A failed allocation or overflow is not a successful query. This prototype was tested on local Spark, not on a multi-node cluster or streaming job. Many groups can still use substantial memory.
-- The report proves the tradeoff. Sparse partitions and high fan-in can favor RankMerge. Stock Spark can use less memory on few-partition workloads at lower accuracy. The report distinguishes serialized size from heap usage.
+- Like Spark's array-backed operators, execution is subject to memory, 32-bit array and signed 64-bit count limits. A failed allocation or overflow is not a successful query. The tests cover local Spark execution. Many groups can still use substantial memory.
+- The [measurement tables](../docs/results.md#measurements-and-finite-checks) show how the tradeoff depends on the input. Sparse partitions and high fan-in can favor RankMerge. Stock Spark can use less memory on few-partition workloads at lower accuracy. The report distinguishes serialized size from heap usage.
 
 ## Build and reproduce
 
-Use a JDK or JVM compatible with the Spark distribution and Python 3.10+. The recorded runs used Linux and OpenJDK 21.0.13. The compiler comes from Spark's own scala-compiler JAR. No sbt installation is required. The packaged build script uses Python's zipfile to create deterministic class archives. Run these steps once for each version, with a matching PySpark installation, e.g. in separate virtual environments.
+Use a JDK or JVM compatible with the Spark distribution and Python 3.10+. The recorded runs used Linux and OpenJDK 21.0.13. The compiler comes from Spark's own scala-compiler JAR. No sbt installation is required. The build script packages the classes with Python’s zipfile. Use a fresh copy of `rankmerge/` to keep build outputs separate from the archived JARs. Run these steps once for each version, with a matching PySpark installation, e.g. in separate virtual environments.
 
 ```sh
+export TMPDIR="$HOME/.local/state/agent-scratch/spark-quantile"
+mkdir -p "$TMPDIR"
 python3 -m pip install pyspark==4.3.0
 export SPARK_HOME="$(python3 -c 'import pyspark, os; print(os.path.dirname(pyspark.__file__))')"
 v=$(python3 -c 'import pyspark;print(pyspark.__version__.replace(".",""))')

@@ -5,7 +5,7 @@ from collections import defaultdict
 from statistics import median
 from io import StringIO
 root=Path(__file__).resolve().parents[1]
-out=root/'paper'
+out=root/'docs'/'paper'
 results=root/'rankmerge'/'results'
 obs=defaultdict(lambda:defaultdict(list))
 def rows(file):

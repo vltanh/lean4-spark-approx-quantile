@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 206" role="img">
+<title>Spark summaries of 51,200 cyclically partitioned integers</title>
+<rect width="960" height="206" rx="10" fill="#f5f8fa"/>
+<g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#20364a">
+<text x="24" y="35" font-weight="bold">Merge order</text>
+<text x="170" y="35" font-weight="bold">Tuples at the root</text>
+<text x="560" y="35" font-weight="bold">Tuples read across the tree</text>
+<text x="24" y="76">Fold</text>
+<rect x="170" y="62" width="245" height="16" fill="#e0e8ee"/>
+<rect x="170" y="62" width="235.31" height="16" fill="#007973"/>
+<text x="489" y="76" text-anchor="end">49,174</text>
+<rect x="560" y="62" width="245" height="16" fill="#e0e8ee"/>
+<rect x="560" y="62" width="245.00" height="16" fill="#bd531d"/>
+<text x="934" y="76" text-anchor="end">25,208,761</text>
+<text x="24" y="122">Two levels</text>
+<rect x="170" y="108" width="245" height="16" fill="#e0e8ee"/>
+<rect x="170" y="108" width="236.29" height="16" fill="#007973"/>
+<text x="489" y="122" text-anchor="end">49,380</text>
+<rect x="560" y="108" width="245" height="16" fill="#e0e8ee"/>
+<rect x="560" y="108" width="15.87" height="16" fill="#bd531d"/>
+<text x="934" y="122" text-anchor="end">1,633,272</text>
+<text x="24" y="168">Balanced</text>
+<rect x="170" y="154" width="245" height="16" fill="#e0e8ee"/>
+<rect x="170" y="154" width="235.27" height="16" fill="#007973"/>
+<text x="489" y="168" text-anchor="end">49,166</text>
+<rect x="560" y="154" width="245" height="16" fill="#e0e8ee"/>
+<rect x="560" y="154" width="4.85" height="16" fill="#bd531d"/>
+<text x="934" y="168" text-anchor="end">499,170</text>
+</g>
+</svg>

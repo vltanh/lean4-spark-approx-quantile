@@ -52,7 +52,7 @@ If $k\le0$, return the minimum. Otherwise select the first key in sorted order w
 If $\sum_j 1/K_j\le 2/A$, the output satisfies \eqref{sparkgoal} simultaneously for all $p$ on every nonempty input and merge tree.
 \end{theorem}
 \begin{proof}
-At the endpoints ranks $1$ and $N$ are admissible. If $k\le0$, then $pN\le D/2\le N/A$, so rank one is admissible. Otherwise $1\le k\le N$, and mass conservation guarantees a selected key $v$. Its weighted strict prefix is at most $k-1$ and its inclusive prefix is at least $k$. Consequently $R_-(v)\le k+D$ and $R_+(v)\ge k$ by Lemma~\ref{certificate}. Its occurrence ranks intersect $[k,k+D]$. Now $k\ge pN-D/2$ and, because $D$ is an integer, $k+D=\ce{pN+D/2}$. This puts the latter interval inside \eqref{sparkgoal}.
+At the endpoints ranks $1$ and $N$ are admissible. If $k\le0$, then $pN\le D/2\le N/A$, so rank one is admissible. Otherwise $1\le k\le N$, and mass conservation guarantees a selected key $v$. Its weighted strict prefix is at most $k-1$ and its inclusive prefix is at least $k$. Consequently $R_-(v)\le k+D$ and $R_+(v)\ge k$ by Lemma~\ref{certificate}. Its occurrence ranks intersect $[k,k+D]$. The bound $k\ge pN-D/2$ and the integer identity $k+D=\ce{pN+D/2}$ put the latter interval inside \eqref{sparkgoal}.
 \end{proof}
 
 As a small example, compact $1,2,\ldots,8$ at capacity eight with $A=2$. The state has keys $2,4,6,8$ of weight two and $D=1$. At $p=1/2$ the decoder uses $k=4$ and returns $4$. There were four unequal pairs, yet no cut lost more than one unit. This distinction makes the bound independent of how many such pairs a batch contains.

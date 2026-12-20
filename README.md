@@ -1,68 +1,103 @@
-# Spark approximate quantiles and RankMerge
+# Spark approximate quantiles and RankMerge in Lean 4
 
-For each of `P` partitions, take a zero, `b − 2` ones and a two. At relative rank error `1/(2b)`, Spark's summary retains **at least (b − 2)P + 2 tuples on every binary merge tree** in the exact-arithmetic model. Each interior tuple gains just enough rank uncertainty to block compression. Changing the tree changes the work, yet all the ones survive.
+[![Lean Action CI](https://github.com/vltanh/lean4-spark-approx-quantile/actions/workflows/lean.yml/badge.svg?branch=main)](https://github.com/vltanh/lean4-spark-approx-quantile/actions/workflows/lean.yml?query=branch%3Amain)
 
-[AMS manuscript](paper/rankmerge_ams.pdf) · [Lean proofs](SparkQuantile) · [RankMerge for Spark](rankmerge/README.md) · [Benchmark reproduction](REPRODUCE.md) · [Priority review](priority/rankmerge_priority.pdf)
+How much does balancing a merge tree save when Spark computes a percentile? On the same 51,200 integers distributed cyclically across 1,024 partitions, balancing cut total reads from 25,208,761 to 499,170. The root still held 49,166 tuples.
 
-## What the counterexample changes
+![Spark merge orders. The fold, two-level reduction and balanced tree all retain about 49,000 tuples, while total reads vary by a factor of about 50.](docs/figures/merge-cost.svg)
 
-For `b ≥ 4`, the following are worst-case bounds on the aligned family. Work counts input tuples read by nonempty driver merges. The depth-two row uses `P = k²` partitions grouped into `k` summaries of `k` partitions each, as in Spark 3.5.5's RDD path.
+*The [stock probes](lower/README.md) give the same counts on Spark 3.5.5 and 4.3.0. The plot counts reads over the whole tree. The driver bounds below exclude work performed inside incoming groups.*
 
-| Driver schedule | Work | Final summary |
-| --- | --- | --- |
-| Sequential fold | Θ(bP²) | Θ(bP) |
-| Depth two | Θ(bP³ᐟ²) | Θ(bP) |
+[Manuscript (PDF)](docs/paper/rankmerge_ams.pdf) · [Source](docs/paper/) · [Results and proof guide](docs/results.md) · [Prior work](docs/prior-work.md) · [RankMerge for Spark](rankmerge/README.md)
 
-The counterexample concerns published cost estimates for Spark's merge procedure. Spark's rank guarantee and the classical sequential Greenwald–Khanna theorem are separate questions. Spark 4.3.0 uses a different public DataFrame aggregation path.
+## Definitions
 
-RankMerge uses sorted pair compaction, exact carries for duplicate keys and an integer error certificate. It needs no estimate of the final input size. The [Scala aggregate](rankmerge/src/RankPercentile.scala) is opt-in. In the archived local SQL comparisons it had a lower median time in seven of eight cases. See [the measurements](rankmerge/results) for the slower case and the [paper](paper/experiments.tex) for the experimental setup.
+Give each partition a zero, $b-2$ ones and a two. Set $b\ge4$ and $\varepsilon=1/(2b)$. In the [exact model](SparkQuantile/Defs.lean), **every binary merge tree** on $P$ partitions retains at least
 
-## Check the proofs
+$$
+(b-2)P+2
+$$
 
-The library uses Lean 4.24.0 and its standard library. From the repository root, with Lean and Lake available, run
+tuples. Each interior tuple survives with weight $1$ and uncertainty $P-1$. A nonempty merge reads each input tuple once. For the depth-two row, $P=k^2$ with $k\ge3$, and the driver folds $k$ summaries of $k$ partitions each.
+
+| Driver schedule | Driver reads on this family | Final tuples |
+| --- | ---: | ---: |
+| Sequential fold | $\Theta(bP^2)$ | $\Theta(bP)$ |
+| Depth two | $\Theta(bP^{3/2})$ | $\Theta(bP)$ |
+
+RankMerge stores observed keys with weights $2^j$ at level $j$. For positive integer accuracy $A$, put $B=\max(2,A)$. The summary tracks an integer charge $D$. For any prefix, its raw count $F$ and retained weighted count $G$ satisfy
+
+$$
+0\le F-G\le D,\qquad BD\le 2N.
+$$
+
+Every rational query $p\in[0,1]$ on a nonempty input returns an observed key with an occurrence of one-based rank $r$ satisfying
+
+$$
+\lfloor(p-1/A)N\rfloor\le r\le\lceil(p+1/A)N\rceil.
+$$
+
+## Results
+
+The [Challenge](Palomar/Challenge.lean) states the comparison targets in the namespace `SparkQuantileChallenge`. The [Solution](Palomar/Solution.lean) proves them from the [library](SparkQuantile.lean).
+
+| Compared declarations | What Lean proves |
+| --- | --- |
+| `refinement`, `counterexample` | A sorted leaf flush and a [two-cursor merge](SparkQuantile/Source.lean) give the [surviving triples](SparkQuantile/Spark.lean) and root size bounds on the tied input. |
+| `tree_cost`, `driver_cost` | [Total reads](SparkQuantile/Work.lean) lie between $b-2$ and $b$ times the sum of leaf depths. The driver bound allows arbitrary shapes inside equal-size groups. |
+| `sequential`, `depth_two`, `no_log_bound` | The finite inequalities give the displayed costs. One square partition count beyond any cutoff defeats the proposed logarithmic estimates for every $b\ge4$. |
+| `front_capacity`, `band_capacity` | The [capacity schedule](SparkQuantile/Schedule.lean) depends only on accuracy and level. |
+| `mass_eq`, `support`, `certificate`, `budget` | [Promotion traces](SparkQuantile/RankMerge.lean) preserve mass and retain observed keys. The [integer budget](SparkQuantile/Budget.lean) bounds all prefix deficits at once. |
+| `lookup_ok`, `accuracy` | [Weighted selection](SparkQuantile/Selection.lean) at rank $k$ finds an occurrence in $[k,k+D]$. The [query](SparkQuantile/Accuracy.lean) handles ties and endpoints. |
+| `run_correct`, `valid` | [Cascading pushes](SparkQuantile/Run.lean) finish with empty queues. Every [computed sketch](SparkQuantile/Sketch.lean) respects its capacities and records the correct count and extrema. |
+| `space` | The [retained-key bound](SparkQuantile/Space.lean) is at most $N$ and polylogarithmic in $N$ at fixed accuracy. |
+
+Lean uses natural keys, exact counts, one sorted flush per Spark leaf and a nonempty tree of singleton rows for RankMerge. The proof covers the executable reference algorithms. Finite JVM comparisons test their correspondence with Scala.
+
+| Further results | Evidence |
+| --- | --- |
+| Distinct cyclic inputs, growing partitions, continuous draws and nonintegral compression thresholds | [Manuscript proofs](docs/results.md#other-spark-bounds-in-the-manuscript) |
+| General error schedules, comparison summaries, processing time and wire size | [Manuscript analysis](docs/results.md#general-schedules-and-costs-in-the-manuscript) |
+| Indistinguishable inputs and a necessary and sufficient growth criterion for fixed nondecreasing capacities | [Capacity converse](docs/results.md#necessity-of-capacity-growth) |
+| Stock probes, SQL and direct JVM timings, root sizes and analytic capacity comparisons | [Measurements and finite checks](docs/results.md#measurements-and-finite-checks) |
+
+## Proof outline
+
+When a merge joins subtrees of sizes $p$ and $q$, an interior tuple from the left gains $q$ in uncertainty. The compression threshold also increases by $q$. The first high tuple blocks the reverse sweep at the boundary of the middle run. Each middle tuple then blocks its predecessor. Summing the surviving lengths over the internal nodes gives the work bounds.
+
+RankMerge sorts a full buffer and promotes the upper partner of each adjacent pair. At most one pair crosses a given cut. A whole batch therefore costs at most one incoming weight in rank error. Equal pairs can carry without error. The Lean proof uses an integer potential to pay for these charges. For $0<p<1$, selecting at $\lceil pN-D/2\rceil$ centers the possible rank interval. A nonpositive target selects the minimum.
+
+## Prior work
+
+[Kiis](https://www.mail-archive.com/issues%40spark.apache.org/msg394868.html) reported poor compression and suspected quadratic growth. The counterexample tests the [sequential driver estimate](https://arxiv.org/html/2511.12025v2#S4.SS5.SSS2) and the [depth-two estimates](https://arxiv.org/html/2609.06982v1#S6.T5) on their respective schedules. Spark 3.5.5 uses the latter schedule for its RDD path. The Spark 4.3.0 DataFrame path uses SQL aggregation.
+
+[Bagchi et al.](https://doi.org/10.1145/1240233.1240239) provide a route to deterministic merging without a known final size. Their canonical blocks with a summable error allocation yield the same asymptotic space order by the [argument in the addendum](docs/priority/rankmerge_priority.pdf). Priority for the general existence result is uncertain. The specific question of merging Greenwald–Khanna summaries within their sequential space bound remains separate. [Literature and formal precedents](docs/prior-work.md)
+
+## Verification
+
+The [toolchain](lean-toolchain) pins Lean 4.37.1. The project uses the standard library. Run from the repository root on Linux with Python 3 and bubblewrap.
 
 ```sh
 lake build
-lake env lean Audit.lean
+lake env lean scripts/Audit.lean
+python3 scripts/check_sync.py
+lake env lake comparator --config=Palomar/comparator.json
+bash scripts/verify.sh
 ```
 
-Alternatively, `bash audit/lean.sh` also checks that all reported dependencies are among Lean's standard axioms. [Audit.lean](Audit.lean) includes executable examples for both algorithms. The only external program used by the audit script beyond the Lean build and shell utilities is Python 3.
+[Verification guide](docs/verification.md) · [Comparator configuration](Palomar/comparator.json) · [Palomar metadata](Palomar/formalization.yaml)
 
-### Main theorems
+## Layout
 
-Names below are relative to `SparkQuantile`. The Spark model uses `m = b − 2`. In a fold, `n` counts merges, so there are `n + 1` inputs.
-
-| Statement | Entry point |
-| --- | --- |
-| A sorted-buffer flush and two-cursor merge agree with the three-key specialization for every tree. | [Spark.refinement](SparkQuantile/Source.lean) |
-| Every middle record survives with unit weight and uncertainty `P − 1`. | [Spark.counterexample](SparkQuantile/Source.lean), [Spark.layout](SparkQuantile/Spark.lean) |
-| Total reads lie between `m` and `m + 2` times the sum of leaf depths. Both driver schedules have explicit two-sided bounds. | [Spark.tree_cost, sequential, depth_two](SparkQuantile/Work.lean) |
-| For every constant and cutoff there is a square partition count beyond the cutoff violating all three proposed logarithmic bounds together. | [Spark.no_log_bound](SparkQuantile/Work.lean) |
-| Every allowed trace preserves mass and support. At every prefix the raw count minus the weighted count lies in `[0,D]`. | [RankMerge.Build.certificate](SparkQuantile/RankMerge.lean) |
-| The implemented capacity schedule gives `B·D ≤ 2N`, with `B = max(2,A)`. | [Schedule](SparkQuantile/Schedule.lean), [RankMerge.Build.budget](SparkQuantile/Budget.lean) |
-| Every push sequence terminates, including cascading carries. Computed summaries satisfy the trace and capacity invariants. | [RankMerge.run_correct](SparkQuantile/Run.lean), [RankMerge.Input.valid](SparkQuantile/Sketch.lean) |
-| The returned key is observed. Some occurrence has rank in the [literal floor/ceiling interval](SparkQuantile/Accuracy.lean) for every rational probability in [0,1], including ties and endpoints. | [RankMerge.Input.accuracy](SparkQuantile/Sketch.lean) |
-| Retained keys are bounded by the smaller of N and an explicit polylogarithmic expression at fixed accuracy. | [RankMerge.Input.space](SparkQuantile/Sketch.lean), [spaceBound](SparkQuantile/Space.lean) |
-
-The executable Lean model uses natural-number keys, unbounded integer counts and exact rational query probabilities. It represents a nonempty input as a tree of singletons, with insertion expressed as a merge with a singleton. It scans lists to locate buffers. The timed Scala implementation uses arrays. The proof covers the reference algorithm. The JVM, floating-point encoding, scheduler and wire format have no machine-checked refinement proof here. The continuous-input analysis, general capacity converse and RankMerge runtime analysis remain pen-and-paper results.
-
-## Compare Lean with Spark
-
-After `lake build`, set `SPARK_HOME` to a matching distribution and run
-
-```sh
-bash audit/cross.sh
+```text
+SparkQuantile/  executable models, invariants and proofs
+Palomar/        Challenge, Solution, Comparator configuration and metadata
+docs/           manuscript, result map, literature, addendum and verification
+scripts/        proof audit, finite checks, table generation and JVM comparison
+lower/          Spark probes and independent integer model
+rankmerge/      Scala extension, Python wrapper, tests and archived measurements
 ```
 
-This compiles a [JVM probe](audit/Cross.scala) against Spark and the archived RankMerge JAR, then compares its output byte for byte with [Lean](audit/Cross.lean). It checks all root triples and merge reads in 18 Spark cases, plus size, charge, 252 weighted prefix counts and 17 query answers in each of 36 RankMerge cases. Run separately with Spark 3.5.5 / Scala 2.12 and Spark 4.3.0 / Scala 2.13.
+## Credits and license
 
-For offline checks of the archived stock probes, timing tables and priority examples, run
-
-```sh
-bash audit/verify.sh
-(cd priority && python3 verify.py | diff -u checks.txt -)
-```
-
-## Historical scope
-
-The earlier framework of Bagchi, Chaudhary, Eppstein and Goodrich implies a deterministic, fully mergeable, sublinear comparison summary without knowing the final length. A choice of summable weights recovers the space order of RankMerge. We make no claim of being first to resolve the general conjecture of Agarwal et al. The separate question about the GK summary itself remains outside this result. See the [priority addendum](priority/README.md) and [literature audit](audit/NOVELTY.md).
+The-Anh Vu-Le maintains the repository. [Credits](docs/CREDITS.md) · [Apache-2.0](LICENSE)

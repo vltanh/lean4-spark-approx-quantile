@@ -1,0 +1,240 @@
+version: "v0.4"
+
+project:
+  name: Spark quantile merge costs and deterministic RankMerge accuracy
+  description: >-
+    In an exact model of Spark's quantile summary, give each partition a zero,
+    b − 2 ones and a two at error 1/(2b). Every binary tree on P partitions
+    retains at least (b − 2)P + 2 tuples. For b ≥ 4, driver reads grow as
+    Θ(bP²) for a fold and Θ(bP^(3/2)) for equally sized groups on square P.
+    A common input violates the proposed logarithmic bounds on reads and final size.
+
+    RankMerge uses equal-key carries and sorted pair compaction. On every
+    nonempty tree of natural keys, its integer charge bounds every prefix
+    deficit. Every rational query returns an observed key with an admissible
+    occurrence rank. An explicit bound on retained keys is polylogarithmic
+    at fixed accuracy and requires no advance length.
+  authors:
+    - The-Anh Vu-Le
+  responsible_maintainers:
+    - name: The-Anh Vu-Le
+      github: vltanh
+  license: Apache-2.0
+
+classification:
+  arxiv: [cs.DS, cs.DC]
+  msc2020: ["68W27", "68W15", "68W40", "68P10", "68W25"]
+
+sources:
+  - title: When Spark retains almost every observation. RankMerge and deterministic distributed quantiles
+    type: manuscript
+    location: docs/paper/rankmerge_ams.pdf
+    relationship: formalizes
+    note: >-
+      The tied construction in Section 3, the finite work comparisons of Table 1
+      and the concrete RankMerge schedule, accuracy and retained size in Sections 6 and 7.
+      The accompanying manuscript is unsigned.
+  - title: Apache Spark QuantileSummaries.scala
+    type: software
+    location: https://github.com/apache/spark/blob/v3.5.5/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/QuantileSummaries.scala
+    relationship: background
+    license: Apache-2.0
+    note: >-
+      The sorted flush, right-first tie rule, uncertainty increments and strict
+      reverse compression determine the mathematical model. See docs/prior-work.md
+      for the Spark 4.3.0 source and version-specific aggregation paths.
+  - title: A Quick and Exact Method for Distributed Quantile Computation
+    authors: [Ivan Cao, Jaromir J. Saloni, David A. G. Harrison]
+    type: preprint
+    location: https://arxiv.org/abs/2511.12025v2
+    relationship: background
+    note: The sequential driver estimate in equation (7) supplies the fold comparison.
+  - title: "TreeRedux: Separating Concerns in Spark's Distributed Tree Aggregation"
+    authors: [David A. G. Harrison, Ivan Cao]
+    type: preprint
+    location: https://arxiv.org/abs/2609.06982v1
+    relationship: background
+    note: Section VI-B and the Spark GK Sketch row of Table V supply the depth-two comparisons.
+  - title: Mergeable Summaries
+    type: article
+    location: https://doi.org/10.1145/2500128
+    relationship: background
+    note: >-
+      Sections 1.1 and 3.2 distinguish arbitrary merging from one-way merging
+      and the general comparison question from the question about GK itself.
+  - title: Deterministic sampling and range counting in geometric data streams
+    type: article
+    location: https://doi.org/10.1145/1240233.1240239
+    relationship: background
+    note: >-
+      The manuscript derives an alternative construction from canonical blocks
+      with summable errors. Priority for the general existence result is uncertain.
+  - title: Approximate Medians and other Quantiles in One Pass and with Limited Memory
+    type: article
+    location: https://doi.org/10.1145/276304.276342
+    relationship: background
+    note: Buffer reduction and weighted representatives precede RankMerge.
+  - title: Discrepancy, Coresets, and Sketches in Machine Learning
+    type: article
+    location: https://proceedings.mlr.press/v99/karnin19a.html
+    relationship: background
+    note: Appendix A gives a deterministic mergeability theorem with a size-dependent compactor choice.
+
+related_formalizations:
+  - id: https://github.com/google-deepmind/formal-papers-2023/tree/07aeb63067d9f2b6e2e31b0f56f66747f4ec7bfc/arxiv/2304.07652
+    relationship: independent
+    note: The linear compactor uses randomized streaming and piecewise linear rank estimates.
+  - id: https://github.com/google-deepmind/formal-papers-2024/tree/ddfd8d4fc6153b3db68d4d48a269a10cba85e6a3/arxiv/2406.12149
+    relationship: independent
+    note: A finite-alphabet streaming space lower bound treats a different computational model.
+  - id: https://github.com/KyleClouthier/bitrep/blob/632a36bc724ef9d371fe94d0e1daddcd507b613b/proofs/RelSketchMerge.lean
+    relationship: independent
+    note: RelSketch merges pointwise bucket counts. The Lean projects share no code.
+
+status:
+  scope: >-
+    Spark results apply to one sorted buffer per partition and the tied input family.
+    Lean counts logical input tuples and final entries. It proves the finite
+    inequalities behind the driver comparisons. For RankMerge it proves a prefix
+    certificate, charge budget, capacity rule, execution invariants, query accuracy
+    and a finite bound on retained representatives. The distinct-key and large-leaf
+    constructions, probability estimates, rounding regimes, general capacity
+    converse, runtime, codec and experimental conclusions remain outside the Lean
+    statements. Earlier literature supplies context. There is no formal refinement
+    to the JVM, floating-point operations or distributed scheduler.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: agent
+      models: ["GPT-6"]
+      framework: Codex
+      tool_setup: >-
+        formalize-math-paper 4.8.1, Lean 4.37.1, Lake, Comparator, axiom checks,
+        Python recomputation and Scala probes. Separate reviews of the result map
+        and literature.
+      cost:
+        wall_time: not tracked across the original development
+        spend_usd: not tracked
+        hardware: local machine
+      prompting_notes: Check the manuscript, Lean statements, implementation boundaries and prior work.
+  spend_usd: not tracked
+  notes: >-
+    The maintainer supplied the project and chose the licensing and scope.
+    Development history and verification procedures appear in docs/CREDITS.md.
+
+fidelity:
+  divergences: >-
+    The comparison model uses natural keys and exact counts. The Spark threshold
+    is a subtree leaf count on this input. The executable cursor model refines
+    the grouped representation that omits the protected minimum. The schedule
+    is a mathematical tree, and the size bound measures the logical root.
+    RankMerge uses the specified band schedule and probabilities a/q with q positive.
+    A finite integer potential pays for promotions in place of the manuscript's
+    tag-counting argument. The space proof splits at 1 + floor(log2(floor(N/B)))
+    with log2(0) defined as zero. The implementation uses lists and an explicit
+    decreasing fuel bound for pending work. Scope by result appears in docs/results.md.
+review:
+  status: agent-reviewed
+  reviewers:
+    - Automated review of the manuscript, proof scope and numerical examples
+    - Automated review of prior literature and formal precedents
+  notes: >-
+    The review compares source versions, hypotheses and conclusions. No independent
+    human review is claimed.
+
+alignment:
+  namespace: SparkQuantileChallenge
+  statements:
+    - source: "Section 2, Theorem 3.1"
+      lean: SparkQuantileChallenge.refinement
+      module: Palomar.Solution
+      status: proved
+      note: Cursor refinement for the sorted tied family.
+    - source: "Theorem 3.1"
+      lean: SparkQuantileChallenge.counterexample
+      module: Palomar.Solution
+      status: proved
+      note: Survival, exact middle triples and both size bounds on the tied family.
+    - source: "Corollary 3.2"
+      lean: SparkQuantileChallenge.tree_cost
+      module: Palomar.Solution
+      status: proved
+      note: Tuple reads on an arbitrary tree of the tied inputs.
+    - source: "Corollaries 3.2 and 3.3"
+      lean: SparkQuantileChallenge.driver_cost
+      module: Palomar.Solution
+      status: proved
+      note: A fold of equal-mass groups with arbitrary inner shapes.
+    - source: "Corollary 3.2"
+      lean: SparkQuantileChallenge.sequential
+      module: Palomar.Solution
+      status: proved
+      note: Sequential fold with n + 1 inputs.
+    - source: "Corollary 3.3"
+      lean: SparkQuantileChallenge.depth_two
+      module: Palomar.Solution
+      status: proved
+      note: Driver reads and root length at square partition counts.
+    - source: "Table 1"
+      lean: SparkQuantileChallenge.no_log_bound
+      module: Palomar.Solution
+      status: proved
+      note: A simultaneous witness for every natural constant and cutoff.
+    - source: "Section 6.1, capacity"
+      lean: SparkQuantileChallenge.front_capacity
+      module: Palomar.Solution
+      status: proved
+      note: Initial levels.
+    - source: "Section 6.1, capacity"
+      lean: SparkQuantileChallenge.band_capacity
+      module: Palomar.Solution
+      status: proved
+      note: Geometric bands.
+    - source: "Section 6.1"
+      lean: SparkQuantileChallenge.mass_eq
+      module: Palomar.Solution
+      status: proved
+      note: Mass conservation on traces.
+    - source: "Section 6.1"
+      lean: SparkQuantileChallenge.support
+      module: Palomar.Solution
+      status: proved
+      note: Support inclusion on traces.
+    - source: "Lemma 6.1"
+      lean: SparkQuantileChallenge.certificate
+      module: Palomar.Solution
+      status: proved
+      note: Downward-closed prefix cuts on traces with the implemented capacities.
+    - source: "Lemma 6.1, equation (sum)"
+      lean: SparkQuantileChallenge.budget
+      module: Palomar.Solution
+      status: proved
+      note: Integer charge budget for the band schedule.
+    - source: "Theorem 6.2 and Corollary 6.3"
+      lean: SparkQuantileChallenge.lookup_ok
+      module: Palomar.Solution
+      status: proved
+      note: An observed occurrence between the integer target and target plus charge.
+    - source: "Section 6.1, push"
+      lean: SparkQuantileChallenge.run_correct
+      module: Palomar.Solution
+      status: proved
+      note: Cascades terminate with a valid trace and stable accumulator.
+    - source: "Section 6.1, update and merge"
+      lean: SparkQuantileChallenge.valid
+      module: Palomar.Solution
+      status: proved
+      note: Executable merge trees satisfy the trace, load, count and extrema invariants.
+    - source: "Theorem 6.2"
+      lean: SparkQuantileChallenge.accuracy
+      module: Palomar.Solution
+      status: proved
+      note: Observed answer and inclusive floor and ceiling bounds for rational probabilities.
+    - source: "Theorem 7.1"
+      lean: SparkQuantileChallenge.space
+      module: Palomar.Solution
+      status: proved
+      note: Finite bound on retained keys in computed sketches.

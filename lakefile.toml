@@ -1,6 +1,10 @@
 name = "SparkQuantile"
 version = "0.1.0"
-defaultTargets = ["SparkQuantile"]
+defaultTargets = ["SparkQuantile", "Palomar"]
 
 [[lean_lib]]
 name = "SparkQuantile"
+
+[[lean_lib]]
+name = "Palomar"
+roots = ["Palomar.Challenge", "Palomar.Solution"]

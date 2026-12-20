@@ -1,24 +1,27 @@
 # When Spark quantile summaries retain almost every value
 
-This bundle contains all tests and the PDF generator. No cluster, external datasets or modified Spark binaries are needed. The count in the paper is the number of retained sample tuples after compression. The work metric counts tuples read from the inputs of nonempty binary merges. It excludes local sorting, JVM overhead and timing.
+The probes run locally with the stock Spark distributions and synthetic data. The count in the paper is the number of retained sample tuples after compression. The work metric counts tuples read from the inputs of nonempty binary merges. It excludes local sorting, JVM overhead and timing.
 
 ## Reproduce the checks
 
-With Python 3.10 or later, run the following from the extracted directory.
+Run from `lower/` with Python 3.10 or later.
 
 ```sh
 python3 verify.py
 ```
 
-The integer reference model uses a stable sort and opposite-range predicates, independently of Spark’s two-pointer implementation. It enumerates all 720 leaf permutations and 42 full ordered binary shapes for six leaves of five keys. It checks 1,200 further randomized trials, then compares the archived results for both Spark versions. It recomputes sample counts and work for 28 smaller deterministic Scala cases and checks the probability bound. The expected output is in checks.txt.
+The integer reference model uses a stable sort and opposite-range predicates, independently of Spark’s two-pointer implementation. It enumerates permutations and ordered binary shapes for six leaves of five keys, tests randomized inputs and compares the archived Spark releases. It recomputes sample counts and work for small deterministic cases and checks the probability bound. The expected output is in checks.txt.
 
 ## Run the Spark probes
 
 The scripts use Bash, Java and the Scala compiler packaged with the Spark distribution. The recorded runs used OpenJDK 21.0.13. Set SPARK_HOME to the Spark installation root, or install PySpark in a fresh Python environment as below. The scripts compile into temporary directories. Each run writes CSV to standard output.
 
 ```sh
-python3 -m venv /tmp/spark-check-355
-source /tmp/spark-check-355/bin/activate
+scratch="$HOME/.local/state/agent-scratch/spark-quantile"
+mkdir -p "$scratch"
+export TMPDIR="$scratch"
+python3 -m venv "$scratch/spark-check-355"
+source "$scratch/spark-check-355/bin/activate"
 python3 -m pip install pyspark==3.5.5
 unset SPARK_HOME
 bash run.sh > rerun355.csv
@@ -26,8 +29,8 @@ diff -u spark355.csv rerun355.csv
 bash tree.sh
 deactivate
 
-python3 -m venv /tmp/spark-check-430
-source /tmp/spark-check-430/bin/activate
+python3 -m venv "$scratch/spark-check-430"
+source "$scratch/spark-check-430/bin/activate"
 python3 -m pip install pyspark==4.3.0
 bash run.sh > rerun430.csv
 diff -u spark430.csv rerun430.csv
@@ -36,7 +39,7 @@ deactivate
 
 MergeProbe.scala runs the actual classes in the Spark distributions. The first line of each archived CSV names the fields. Parameters P, b, m give the partition count, reciprocal of twice the relative error, and partition size multiplier. There are mb rows per partition. The random generator uses java.util.Random(20261219L) afresh for each case. The labels striped, separated and three denote cyclic allocation, disjoint contiguous ranges and the three-key construction. The two-level schedule first groups partitions by index modulo the square root of P and then folds them in increasing group order. The binary schedule recursively halves each range of partition indices.
 
-TreeCheck.scala separately runs a real local Spark 3.5.5 RDD.treeAggregate and the public DataFrame approxQuantile API. Its RDD program applies the corresponding single-column insert and compress-then-merge rules so the root can be inspected. It omits the outer array and the null/NaN checks because the input has one finite column. It counts driver combines, including the initial empty state. The root bytes are measured by passing that result through the SQL digest serializer, not by inspecting the RDD network payload. Arrival order is variable. The archived run is in tree355.txt. An initial run with a larger heap was killed by the host, and the recorded retry used the 768 MiB setting in tree.sh. Run bash tree.sh 64 for a smaller square. The Spark 4.3.0 public API uses a different SQL scheduling path.
+TreeCheck.scala separately runs a real local Spark 3.5.5 RDD.treeAggregate and the public DataFrame approxQuantile API. Its RDD program applies the corresponding single-column insert and compress-then-merge rules so the root can be inspected. It omits the outer array and the null/NaN checks because the input has one finite column. It counts driver combines, including the initial empty state. The root bytes measure the output of the SQL digest serializer. Network payload size depends on the transport. Arrival order is variable. The archived run is in tree355.txt. Run bash tree.sh 64 for a smaller square. The Spark 4.3.0 public API uses a different SQL scheduling path.
 
 ## Regenerate the research note
 

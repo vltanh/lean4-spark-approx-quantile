@@ -16,3 +16,7 @@ rankmerge/new_results/
 rankmerge/target/
 .venv/
 .DS_Store
+
+notes/
+
+rankmerge/build/

@@ -1,5 +1,5 @@
 \section{Which fixed capacity schedules can work?}\label{converse}
-We now fix the representation and vary the capacities. Assume even $K_j\ge4$ chosen once for an accuracy $A>2$. A state contains only the level sequences, $N,D$ and extrema. Use the push and merge rules of Section~\ref{rm}, with unbounded exact counters. In particular an equal adjacent pair can carry without loss and an unequal sorted pair always promotes its larger member. A decoder must return an observed key and uses only this state and $p$. The next three statements are specific to these hypotheses.
+Fix the representation and vary the capacities. Assume even $K_j\ge4$ chosen once for an accuracy $A>2$. A state contains only the level sequences, $N,D$ and extrema. Use the push and merge rules of Section~\ref{rm}, with unbounded exact counters. In particular an equal adjacent pair can carry without loss and an unequal sorted pair always promotes its larger member. A decoder must return an observed key and uses only this state and $p$.
 
 \begin{proposition}[Exact condition for the midpoint decoder]\label{exact}
 The decoder \eqref{target} satisfies \eqref{sparkgoal} on every input if and only if $\sum_{j\ge0}1/K_j\le 2/A$.
@@ -31,7 +31,7 @@ Take the number of level-zero batches to be a multiple of $\prod_{j=1}^J(K_j-1)$
 \]
 full batches, since the unused denominator factors still divide $m_{j-1}$. All levels through $J$ finish empty. Higher levels receive identical high sequences on the two inputs. At each level $j\le J$ the high input mass is $(1-1/K_j)$ times its output mass. Here high input mass means the mass arriving from below, or the original positive keys at level zero. Multiplying these identities gives the fraction of original positive observations among all rows before the final minimum, proving \eqref{product}.
 
-All charges agree, because equality patterns and pair orders agree. Inserting the common last key $-3$ into the empty level zero makes the minima identical. The maxima already agree. The two stored states now coincide in every field.
+All charges agree, because equality patterns and pair orders agree. Inserting the common last key $-3$ into the empty level zero makes the minima identical. The maxima already agree. The stored states coincide in every field.
 \end{proof}
 
 \begin{corollary}[Any decoder]\label{any}

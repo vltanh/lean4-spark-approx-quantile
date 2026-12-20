@@ -1,2 +1,4 @@
-import SparkQuantile.Source
-import SparkQuantile.Sketch
+module
+
+public import SparkQuantile.Source
+public import SparkQuantile.Sketch

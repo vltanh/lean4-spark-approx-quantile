@@ -1,0 +1,31 @@
+{
+  "challenge_module": "Palomar.Challenge",
+  "solution_module": "Palomar.Solution",
+  "theorem_names": [
+    "SparkQuantileChallenge.refinement",
+    "SparkQuantileChallenge.counterexample",
+    "SparkQuantileChallenge.tree_cost",
+    "SparkQuantileChallenge.driver_cost",
+    "SparkQuantileChallenge.sequential",
+    "SparkQuantileChallenge.depth_two",
+    "SparkQuantileChallenge.no_log_bound",
+    "SparkQuantileChallenge.front_capacity",
+    "SparkQuantileChallenge.band_capacity",
+    "SparkQuantileChallenge.mass_eq",
+    "SparkQuantileChallenge.support",
+    "SparkQuantileChallenge.certificate",
+    "SparkQuantileChallenge.budget",
+    "SparkQuantileChallenge.lookup_ok",
+    "SparkQuantileChallenge.run_correct",
+    "SparkQuantileChallenge.valid",
+    "SparkQuantileChallenge.accuracy",
+    "SparkQuantileChallenge.space"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
