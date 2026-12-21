@@ -65,7 +65,7 @@ The script runs pdfLaTeX on [the AMS source](paper/rankmerge_ams.tex) and writes
 
 | Field | Value |
 | --- | --- |
-| Repository | [vltanh/lean4-spark-approx-quantile](https://github.com/vltanh/lean4-spark-approx-quantile) |
+| Repository | [formal-audit/lean4-spark-approx-quantile](https://github.com/formal-audit/lean4-spark-approx-quantile) |
 | Project root | `.` |
 | Comparator configuration | [Palomar/comparator.json](../Palomar/comparator.json) |
 | Metadata | [Palomar/formalization.yaml](../Palomar/formalization.yaml) |

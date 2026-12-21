@@ -1,6 +1,6 @@
 # Spark approximate quantiles and RankMerge in Lean 4
 
-[![Lean Action CI](https://github.com/vltanh/lean4-spark-approx-quantile/actions/workflows/lean.yml/badge.svg?branch=main)](https://github.com/vltanh/lean4-spark-approx-quantile/actions/workflows/lean.yml?query=branch%3Amain)
+[![Lean Action CI](https://github.com/formal-audit/lean4-spark-approx-quantile/actions/workflows/lean.yml/badge.svg?branch=main)](https://github.com/formal-audit/lean4-spark-approx-quantile/actions/workflows/lean.yml?query=branch%3Amain)
 
 How much does balancing a merge tree save when Spark computes a percentile? On the same 51,200 integers distributed cyclically across 1,024 partitions, balancing cut total reads from 25,208,761 to 499,170. The root still held 49,166 tuples.
 
